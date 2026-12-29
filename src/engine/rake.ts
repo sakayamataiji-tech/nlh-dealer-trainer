@@ -32,10 +32,25 @@ export interface RakeRule {
   rounding: RakeRounding;
 }
 
-/** 5%, MAX 1,000, no flop no drop, no jackpot, rounded up. */
-export const DEFAULT_RAKE_RULE: RakeRule = { percent: 5, cap: 1000, noFlopNoDrop: true, jackpot: { enabled: false, amount: 200 }, rounding: "up" };
-/** Typical small-game rule (1/3 …): 10%, MAX 5, jackpot 1. */
-export const SMALL_GAME_RAKE_RULE: RakeRule = { percent: 10, cap: 5, noFlopNoDrop: true, jackpot: { enabled: true, amount: 1 }, rounding: "up" };
+/**
+ * The house rule as set in the settings: the MAX is in big blinds (5 = 5BB), so it follows
+ * the stakes. toRakeRule turns it into chips for the table's blinds.
+ */
+export type HouseRake = Omit<RakeRule, "cap"> & { capBB: number };
+
+/** 25-chip games: 5%, MAX 5BB, no flop no drop, no jackpot, rounded up. */
+export const DEFAULT_HOUSE_RAKE: HouseRake = { percent: 5, capBB: 5, noFlopNoDrop: true, jackpot: { enabled: false, amount: 200 }, rounding: "up" };
+/** Small games (1-3 …): 10%, MAX 5BB, jackpot 1, rounded up. */
+export const SMALL_GAME_HOUSE_RAKE: HouseRake = { percent: 10, capBB: 5, noFlopNoDrop: true, jackpot: { enabled: true, amount: 1 }, rounding: "up" };
+
+/** The house rule in chips: MAX = capBB × BB, rounded down to the smallest chip (at least one chip). */
+export function toRakeRule(h: HouseRake, bb: number, unit: number): RakeRule {
+  const { capBB, ...rest } = h;
+  return { ...rest, cap: capBB > 0 ? Math.max(unit, roundDownToStep(capBB * bb, unit)) : 0 };
+}
+
+/** 100/200 with the default house rule: 5%, MAX 1,000. */
+export const DEFAULT_RAKE_RULE: RakeRule = toRakeRule(DEFAULT_HOUSE_RAKE, 200, 25);
 
 export interface RakeResult {
   rake: number;
@@ -69,12 +84,13 @@ export function computeRake(pot: number, sawFlop: boolean, rule: RakeRule, unit 
   return { rake, jackpot, payout: pot - rake - jackpot, reason: null, uncapped, unit };
 }
 
-/** Normalise user input: percent 0–20 in 0.5 steps, amounts in whole chips. */
-export function normalizeRakeRule(r: RakeRule): RakeRule {
-  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Number.isFinite(v) ? v : lo));
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Number.isFinite(v) ? v : lo));
+
+/** Normalise settings input: percent 0–20 and MAX 0–1000 BB in 0.5 steps, jackpot in whole chips. */
+export function normalizeHouseRake(r: HouseRake): HouseRake {
   return {
     percent: Math.round(clamp(r.percent, 0, 20) * 2) / 2,
-    cap: Math.floor(clamp(r.cap, 0, 10_000_000)),
+    capBB: Math.round(clamp(r.capBB, 0, 1000) * 2) / 2,
     noFlopNoDrop: !!r.noFlopNoDrop,
     jackpot: { enabled: !!r.jackpot.enabled, amount: Math.floor(clamp(r.jackpot.amount, 0, 10_000_000)) },
     rounding: RAKE_ROUNDINGS.includes(r.rounding) ? r.rounding : "up",

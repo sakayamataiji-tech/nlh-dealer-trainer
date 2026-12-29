@@ -1,5 +1,5 @@
 import type { AnteType, Level, TrainingMode } from "@/engine/scenarioTypes";
-import { SMALL_GAME_RAKE_RULE, type RakeRule } from "@/engine/rake";
+import { SMALL_GAME_HOUSE_RAKE, type HouseRake } from "@/engine/rake";
 
 /** Cash-game house rules used by RAKE questions (`enabled` only applies to the legacy POT mode). */
 export interface CashSettings {
@@ -8,16 +8,17 @@ export interface CashSettings {
   bb: number;
   /** Smallest chip; the rake is rounded to it. */
   unit: number;
-  /** Revision of the rake defaults this was saved with (2 = rounding defaults to "up"). */
+  /** Revision this was saved with: 2 = rounding defaults to "up", 3 = MAX in BB (capBB). */
   rev?: number;
-  rake: RakeRule;
+  /** House rule; its MAX is in BB. */
+  rake: HouseRake;
 }
 import type { SkillTag } from "@/engine/skills";
 import type { SpeedRating } from "@/engine/grading";
 
 export const SCHEMA_VERSION = 1;
 /** Bump when the rake defaults change in a way saved settings should pick up (see migrate). */
-export const CASH_REV = 2;
+export const CASH_REV = 3;
 
 export type Experience = "none" | "under3m" | "3to12m" | "over1y";
 
@@ -109,7 +110,7 @@ export function emptyStats(): StatsData {
       players: { winner: "auto", pot: "auto", sidepot: "auto" },
       selectBoardCards: true,
       playbackSpeed: 1,
-      cash: { enabled: false, sb: 1, bb: 3, unit: 1, rev: CASH_REV, rake: { ...SMALL_GAME_RAKE_RULE, jackpot: { ...SMALL_GAME_RAKE_RULE.jackpot } } },
+      cash: { enabled: false, sb: 1, bb: 3, unit: 1, rev: CASH_REV, rake: { ...SMALL_GAME_HOUSE_RAKE, jackpot: { ...SMALL_GAME_HOUSE_RAKE.jackpot } } },
     },
     records: [],
     streak: { current: 0, best: 0 },

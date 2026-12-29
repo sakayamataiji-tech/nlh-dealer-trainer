@@ -10,6 +10,11 @@ import { useI18n } from "@/i18n";
 import { ModeLayout, Question } from "./ModeLayout";
 import type { ModeViewProps } from "./types";
 
+/** MAX as chips with its size in BB, e.g. "15 (5BB)". */
+export function capLabel(cap: number, bb: number): string {
+  return `${formatChips(cap)} (${Number((cap / bb).toFixed(2))}BB)`;
+}
+
 /** Unrounded rake for the explanation, e.g. 3.7 or 166.25. */
 export function formatExact(x: number): string {
   return Number(x.toFixed(4)).toLocaleString("en-US", { maximumFractionDigits: 4 });
@@ -73,7 +78,7 @@ export function RakeMode({ scenario, answered, onAnswer, verdict }: ModeViewProp
       <Panel className="p-3 sm:p-4">
         <Question sub={t.rakeSub(scenario.level)}>{answered || !q ? t.rakeQ : t.howMuch(q.label)}</Question>
         <div className="mt-1 text-xs text-brass">
-          {t.rakeRuleSummary(rule.percent, rule.cap ? formatChips(rule.cap) : null, rule.noFlopNoDrop, rule.jackpot.enabled ? formatChips(rule.jackpot.amount) : null, rule.rounding)}
+          {t.rakeRuleSummary(rule.percent, rule.cap ? capLabel(rule.cap, scenario.blinds.bb) : null, rule.noFlopNoDrop, rule.jackpot.enabled ? formatChips(rule.jackpot.amount) : null, rule.rounding)}
         </div>
         {!answered && qs.length > 1 && (
           <div className="mt-2 flex flex-wrap gap-1.5">

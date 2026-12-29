@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chipUnit, computeRake, normalizeBlinds, normalizeRakeRule, roundToStep, type RakeRule } from "@/engine/rake";
+import { chipUnit, computeRake, normalizeBlinds, normalizeHouseRake, roundToStep, toRakeRule, type HouseRake, type RakeRule } from "@/engine/rake";
 
 const rule = (p: Partial<RakeRule> = {}): RakeRule => ({ percent: 5, cap: 1000, noFlopNoDrop: true, jackpot: { enabled: false, amount: 0 }, rounding: "down", ...p });
 
@@ -30,19 +30,30 @@ describe("rake", () => {
       }
   });
   it("normalises settings input", () => {
-    expect(normalizeRakeRule(rule({ percent: 5.3, cap: 1010, jackpot: { enabled: true, amount: 260 } }))).toEqual({
+    const house = (p: Partial<HouseRake> = {}): HouseRake => ({ percent: 5, capBB: 5, noFlopNoDrop: true, jackpot: { enabled: false, amount: 0 }, rounding: "down", ...p });
+    expect(normalizeHouseRake(house({ percent: 5.3, capBB: 2.7, jackpot: { enabled: true, amount: 1.6 } }))).toEqual({
       percent: 5.5,
-      cap: 1010,
+      capBB: 2.5,
       noFlopNoDrop: true,
-      jackpot: { enabled: true, amount: 260 },
+      jackpot: { enabled: true, amount: 1 },
       rounding: "down",
     });
-    expect(normalizeRakeRule(rule({ percent: 99, cap: -5, noFlopNoDrop: false, jackpot: { enabled: false, amount: NaN } }))).toMatchObject({ percent: 20, cap: 0 });
-    // Single chips are kept (small games).
-    expect(normalizeRakeRule(rule({ cap: 6.7, jackpot: { enabled: true, amount: 1 } }))).toMatchObject({ cap: 6, jackpot: { amount: 1 } });
+    expect(normalizeHouseRake(house({ percent: 99, capBB: -5, jackpot: { enabled: false, amount: NaN } }))).toMatchObject({ percent: 20, capBB: 0 });
     expect(normalizeBlinds(0, -3)).toEqual({ sb: 1, bb: 1 });
     expect(normalizeBlinds(5, 2)).toEqual({ sb: 5, bb: 2 });
     expect(normalizeBlinds(1.5, 3)).toEqual({ sb: 1, bb: 3 });
+  });
+  it("the MAX is set in BB and becomes chips for the blinds", () => {
+    const house: HouseRake = { percent: 10, capBB: 5, noFlopNoDrop: true, jackpot: { enabled: true, amount: 1 }, rounding: "up" };
+    expect(toRakeRule(house, 3, 1).cap).toBe(15); // 1-3: 5BB = 15
+    expect(toRakeRule(house, 10, 5).cap).toBe(50); // 5-10: 50
+    expect(toRakeRule(house, 200, 25).cap).toBe(1000); // 100/200: 1,000
+    expect(toRakeRule({ ...house, capBB: 2.5 }, 3, 1).cap).toBe(7); // 7.5 → down to a whole chip
+    expect(toRakeRule({ ...house, capBB: 0 }, 3, 1).cap).toBe(0); // no cap
+    expect(toRakeRule(house, 3, 1)).not.toHaveProperty("capBB");
+    // 1-3, 10%, MAX 5BB: pot 120 → 12; pot 200 → 20 capped at 15
+    expect(computeRake(120, true, toRakeRule(house, 3, 1), 1)).toMatchObject({ rake: 12, jackpot: 1, payout: 107 });
+    expect(computeRake(200, true, toRakeRule(house, 3, 1), 1)).toMatchObject({ rake: 15, uncapped: 20, payout: 184 });
   });
   it("rounds down, up or to nearest (halves up)", () => {
     expect([roundToStep(4.35, 1, "down"), roundToStep(4.35, 1, "up"), roundToStep(4.35, 1, "nearest")]).toEqual([4, 5, 4]);

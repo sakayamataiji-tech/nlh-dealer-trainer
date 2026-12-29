@@ -3,8 +3,14 @@ import { TRAINING_MODES, type Level, type Scenario, type TrainingMode } from "@/
 import { skillModes, type SkillTag } from "@/engine/skills";
 import { pick, weightedPick, type Rng } from "@/engine/shuffle";
 import { weaknesses } from "@/stats/aggregate";
-import type { StatsData } from "@/stats/types";
+import type { CashSettings, StatsData } from "@/stats/types";
+import { toRakeRule } from "@/engine/rake";
 import type { SessionModeKey } from "./modeMeta";
+
+/** The house settings with the MAX turned from BB into chips for their blinds. */
+function cashRule(c: CashSettings) {
+  return { sb: c.sb, bb: c.bb, unit: c.unit, rake: toRakeRule(c.rake, c.bb, c.unit) };
+}
 
 /** Chooses the next scenario for a session. Answers always come from the engine. */
 export function pickScenario(modeKey: SessionModeKey, stats: StatsData, rng: Rng = Math.random): Scenario {
@@ -19,7 +25,7 @@ export function pickScenario(modeKey: SessionModeKey, stats: StatsData, rng: Rng
       ...opts,
       players: playersOf(m),
       ante: stats.settings.ante,
-      cash: m === "rake" || stats.settings.cash.enabled ? stats.settings.cash : null,
+      cash: m === "rake" || stats.settings.cash.enabled ? cashRule(stats.settings.cash) : null,
       selectBoardCards: stats.settings.selectBoardCards,
     });
   };

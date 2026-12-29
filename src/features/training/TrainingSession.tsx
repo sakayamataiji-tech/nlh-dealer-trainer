@@ -8,10 +8,10 @@ import { longestStreak, weakestSkill } from "@/stats/aggregate";
 import { ANTE_OPTIONS, SESSION_LENGTHS, type AnswerRecord, type PlayerSettingMode, type SessionLength, type SessionSummary } from "@/stats/types";
 import { SIDEPOT_LEVELS, WINNER_PLAYERS, WINNER_SHOWDOWN } from "@/engine/scenarioGenerator";
 import { statsStore, useStats } from "@/lib/statsStore";
-import { CHIP_UNITS, RAKE_ROUNDINGS } from "@/engine/rake";
+import { CHIP_UNITS, RAKE_ROUNDINGS, toRakeRule } from "@/engine/rake";
 import { Button } from "@/components/ui/button";
 import { Kbd, Label, Panel } from "@/components/ui/panel";
-import { cn } from "@/lib/utils";
+import { cn, formatChips } from "@/lib/utils";
 import { HandMode } from "./HandMode";
 import { WinnerMode } from "./WinnerMode";
 import { PotMode } from "./PotMode";
@@ -383,7 +383,13 @@ function SettingsPanel({ modeKey }: { modeKey: SessionModeKey }) {
             <BlindsField sb={cash.sb} bb={cash.bb} />
             <div className="grid grid-cols-2 gap-2">
               <NumberField label={t.rakePercent} value={cash.rake.percent} step={0.5} onCommit={(v) => statsStore.setCash({ rake: { ...cash.rake, percent: v } })} />
-              <NumberField label={t.rakeCap} value={cash.rake.cap} step={unit} onCommit={(v) => statsStore.setCash({ rake: { ...cash.rake, cap: v } })} />
+              <NumberField
+                label={t.rakeCap}
+                value={cash.rake.capBB}
+                step={0.5}
+                hint={cash.rake.capBB > 0 ? `= ${formatChips(toRakeRule(cash.rake, cash.bb, unit).cap)}` : t.noCap}
+                onCommit={(v) => statsStore.setCash({ rake: { ...cash.rake, capBB: v } })}
+              />
             </div>
             <div>
               <div className="mb-1 text-xs font-semibold text-muted">{t.roundingLabel}</div>
@@ -483,7 +489,7 @@ function BlindsField({ sb, bb }: { sb: number; bb: number }) {
 }
 
 /** Number setting that commits on blur / Enter (values are normalised by the store). */
-function NumberField({ label, value, step, onCommit }: { label: string; value: number; step: number; onCommit: (v: number) => void }) {
+function NumberField({ label, value, step, hint, onCommit }: { label: string; value: number; step: number; hint?: string; onCommit: (v: number) => void }) {
   const [text, setText] = useState(String(value));
   useEffect(() => setText(String(value)), [value]);
   const commit = () => {
@@ -508,6 +514,7 @@ function NumberField({ label, value, step, onCommit }: { label: string; value: n
         }}
         className="h-11 rounded-lg border border-line bg-ink px-3 text-right text-base font-semibold tabular outline-none focus:border-brass"
       />
+      {hint && <span className="text-right text-[11px] text-muted tabular">{hint}</span>}
     </label>
   );
 }

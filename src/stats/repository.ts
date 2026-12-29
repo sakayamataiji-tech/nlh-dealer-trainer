@@ -1,4 +1,4 @@
-import { chipUnit } from "@/engine/rake";
+import { chipUnit, type HouseRake } from "@/engine/rake";
 import { CASH_REV, emptyStats, MAX_RECORDS, MAX_SESSIONS, SCHEMA_VERSION, type AnswerRecord, type SessionSummary, type StatsData } from "./types";
 
 /**
@@ -33,13 +33,7 @@ export function migrate(raw: unknown): StatsData {
           ...doc.settings?.cash,
           // Saved before the chip unit was a setting: derive it from the blinds.
           unit: doc.settings?.cash?.unit ?? (doc.settings?.cash?.sb && doc.settings.cash.bb ? chipUnit(doc.settings.cash.sb, doc.settings.cash.bb) : base.settings.cash.unit),
-          rake: {
-            ...base.settings.cash.rake,
-            ...doc.settings?.cash?.rake,
-            jackpot: { ...base.settings.cash.rake.jackpot, ...doc.settings?.cash?.rake?.jackpot },
-            // Rev 1 saved "down" as the default rounding; the default is now "up".
-            ...((doc.settings?.cash?.rev ?? 1) < 2 && doc.settings?.cash?.rake?.rounding === "down" ? { rounding: "up" as const } : {}),
-          },
+          rake: migrateHouseRake(base.settings.cash.rake, doc.settings?.cash),
           rev: CASH_REV,
         },
       },
@@ -51,6 +45,21 @@ export function migrate(raw: unknown): StatsData {
   }
   // Future: add stepwise migrations here (v1 -> v2 ...). Unknown versions reset.
   return emptyStats();
+}
+
+/** Older saves: rounding defaulted to "down" (rev 1); the MAX was in chips (rev < 3). */
+function migrateHouseRake(base: HouseRake, cash: Partial<StatsData["settings"]["cash"]> | undefined): HouseRake {
+  const saved = (cash?.rake ?? {}) as Partial<HouseRake> & { cap?: number };
+  const rev = cash?.rev ?? 1;
+  const { cap, ...rest } = saved;
+  const out: HouseRake = { ...base, ...rest, jackpot: { ...base.jackpot, ...saved.jackpot } };
+  if (rev < 2 && saved.rounding === "down") out.rounding = "up";
+  if (saved.capBB === undefined && cap !== undefined) {
+    // The old defaults (5 or 1,000 chips) meant "5BB"; other amounts convert at the saved BB.
+    const bb = cash?.bb ?? 0;
+    out.capBB = cap === 0 ? 0 : cap === 5 || cap === 1000 || bb <= 0 ? base.capBB : Math.round((cap / bb) * 2) / 2;
+  }
+  return out;
 }
 
 export interface KeyValueStorage {

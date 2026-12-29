@@ -35,6 +35,12 @@ describe("stats repository", () => {
     expect(migrate({ schemaVersion: 1, settings: { cash: { sb: 1, bb: 3, rake: { rounding: "down" } } } }).settings.cash.rake.rounding).toBe("up");
     expect(migrate({ schemaVersion: 1, settings: { cash: { sb: 1, bb: 3, rev: 2, rake: { rounding: "down" } } } }).settings.cash.rake.rounding).toBe("down");
     expect(migrate({ schemaVersion: 1, settings: { cash: { sb: 1, bb: 3, rake: { rounding: "nearest" } } } }).settings.cash.rake.rounding).toBe("nearest");
+    // The MAX moved from chips to BB: old defaults (5 / 1,000) become 5BB, other amounts convert.
+    expect(migrate({ schemaVersion: 1, settings: { cash: { sb: 1, bb: 3, rev: 2, rake: { cap: 5 } } } }).settings.cash.rake).toMatchObject({ capBB: 5 });
+    expect(migrate({ schemaVersion: 1, settings: { cash: { sb: 100, bb: 200, rev: 2, rake: { cap: 1000 } } } }).settings.cash.rake).toMatchObject({ capBB: 5 });
+    expect(migrate({ schemaVersion: 1, settings: { cash: { sb: 100, bb: 200, rev: 2, rake: { cap: 600 } } } }).settings.cash.rake).toMatchObject({ capBB: 3 });
+    expect(migrate({ schemaVersion: 1, settings: { cash: { sb: 1, bb: 3, rev: 2, rake: { cap: 0 } } } }).settings.cash.rake).toMatchObject({ capBB: 0 });
+    expect(migrate({ schemaVersion: 1, settings: { cash: { sb: 1, bb: 3, rev: 2, rake: { cap: 5 } } } }).settings.cash.rake).not.toHaveProperty("cap");
     expect(migrate({ schemaVersion: 1, settings: {} }).settings.cash).toMatchObject({ sb: 1, bb: 3, unit: 1 });
     expect(migrate({ schemaVersion: 1, settings: { levels: { pot: 3 } } }).settings.levels).toEqual({ hand: 1, winner: 1, pot: 3, sidepot: 1, rake: 1 });
   });
