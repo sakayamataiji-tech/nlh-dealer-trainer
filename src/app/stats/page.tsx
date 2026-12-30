@@ -12,7 +12,7 @@ import { Panel } from "@/components/ui/panel";
 import { LEVELS, TRAINING_MODES, type ActiveMode } from "@/engine/scenarioTypes";
 import { skillModes } from "@/engine/skills";
 import { LevelChip } from "@/features/training/SetupScreen";
-import { MODE_META, MODE_SUIT, suitOfMode, type SessionModeKey } from "@/features/training/modeMeta";
+import { MODE_SLUG, MODE_SUIT, suitOfMode, type SessionModeKey } from "@/features/training/modeMeta";
 import { useI18n } from "@/i18n";
 import { statsStore, useStats } from "@/lib/statsStore";
 import { useBox } from "@/lib/useBox";
@@ -22,7 +22,7 @@ import { parseBackup, serializeBackup } from "@/stats/repository";
 
 export default function StatsPage() {
   const stats = useStats();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [confirm, setConfirm] = useState(false);
   if (!stats) return null;
   const rs = stats.records;
@@ -88,13 +88,13 @@ export default function StatsPage() {
             <Empty>{t.noData}</Empty>
           ) : (
             <ul className="flex flex-col">
-              {skills.map(({ skill, label, summary }) => {
+              {skills.map(({ skill, summary }) => {
                 const acc = summary.accuracy ?? 0;
                 const mode = skillModes(skill).find((m) => (TRAINING_MODES as readonly string[]).includes(m)) ?? "rake";
                 return (
                   <li key={skill} className="grid grid-cols-[1.25rem_1fr_auto] items-center gap-x-3 border-t border-hair py-2.5 first:border-t-0 sm:grid-cols-[1.25rem_13rem_1fr_auto]">
                     <Suit suit={MODE_SUIT[mode]} className="h-4 w-4 text-soft" />
-                    <span className="min-w-0 truncate text-[15px] font-bold">{label}</span>
+                    <span className="min-w-0 truncate text-[15px] font-bold">{t.skill[skill]}</span>
                     <span className="order-4 col-span-2 col-start-2 mt-1.5 h-2 overflow-hidden rounded-full bg-ivory/12 sm:order-none sm:col-span-1 sm:col-start-auto sm:mt-0">
                       <span className={cn("block h-full rounded-full", acc >= 0.9 ? "bg-good" : acc >= 0.75 ? "bg-ivory" : "bg-bad")} style={{ width: `${acc * 100}%` }} />
                     </span>
@@ -116,7 +116,7 @@ export default function StatsPage() {
               <ul className="flex flex-col gap-1.5">
                 {weak.map((w) => (
                   <li key={w.kind + w.key} className="flex items-baseline justify-between gap-3 text-[15px]">
-                    <span className="font-bold">{w.kind === "mode" ? t.wholeMode(w.label) : w.label}</span>
+                    <span className="font-bold">{w.kind === "mode" ? t.whole(t.modeName[w.key]) : t.skill[w.key]}</span>
                     <span className="tabular font-extrabold text-bad">{formatPercent(w.accuracy)}</span>
                   </li>
                 ))}
@@ -148,14 +148,13 @@ export default function StatsPage() {
                   .reverse()
                   .slice(0, 8)
                   .map((s) => {
-                    const meta = MODE_META[s.modeKey as SessionModeKey] as (typeof MODE_META)[SessionModeKey] | undefined;
-                    const suit = meta ? suitOfMode(s.modeKey as SessionModeKey) : null;
+                    const suit = s.modeKey in MODE_SLUG ? suitOfMode(s.modeKey as SessionModeKey) : null;
                     return (
                       <li key={s.id} className="grid grid-cols-[1.25rem_1fr_auto_4rem] items-baseline gap-x-3 border-t border-hair py-2.5 text-[15px] first:border-t-0">
                         {suit ? <Suit suit={suit} className="h-4 w-4 self-center text-soft" /> : <span />}
                         <span className="min-w-0">
-                          <span className="block truncate font-bold">{meta?.title ?? s.modeKey}</span>
-                          <span className="block text-[13px] text-soft">{new Date(s.endedAt).toLocaleDateString()}</span>
+                          <span className="block truncate font-bold">{t.modeName[s.modeKey as keyof typeof t.modeName] ?? s.modeKey}</span>
+                          <span className="block text-[13px] text-soft">{new Date(s.endedAt).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-US")}</span>
                         </span>
                         <span className="text-lg font-extrabold">
                           {s.correct}
@@ -210,7 +209,7 @@ export default function StatsPage() {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
-      <h2 className="mb-3 text-xl font-extrabold">{title}</h2>
+      <h2 className="mb-3 font-heading text-xl font-extrabold">{title}</h2>
       {children}
     </section>
   );
@@ -222,7 +221,7 @@ function Overall({ r }: { r: RatingDetail }) {
   const { t } = useI18n();
   return (
     <>
-      <h2 className="text-xl font-extrabold sm:text-2xl">{t.overallRating}</h2>
+      <h2 className="font-heading text-xl font-extrabold sm:text-2xl">{t.overallRating}</h2>
       <p className="mt-1 max-w-md text-[13px] leading-snug text-soft">{r.grade ? t.ratingNote(200) : t.gradePending(Math.max(0, 5 - r.answers))}</p>
     </>
   );
@@ -234,13 +233,13 @@ function ModeTable({ mode, rating, summary }: { mode: ActiveMode; rating: Rating
   const rail = Math.max(9, w * 0.05);
   const light: LightState = { id: mode, lap: null, verdict: null, gauge: summary.accuracy ?? 0 };
   return (
-    <Link href={`/train/${MODE_META[mode].slug}/`} data-cloth={MODE_SUIT[mode]} className="group block rounded-3xl">
+    <Link href={`/train/${MODE_SLUG[mode]}/`} data-cloth={MODE_SUIT[mode]} className="group block rounded-3xl">
       <div ref={ref} className="relative aspect-[1.6] w-full transition-transform duration-300 group-hover:-translate-y-1">
         <TableTop shape="stadium" w={w} h={h} rail={rail} print={MODE_SUIT[mode]} />
         <TableLight shape="stadium" w={w} h={h} rail={rail} light={light} />
         <div className="absolute inset-0 flex items-center justify-center text-5xl font-black font-stretch-expanded [text-shadow:0_2px_6px_rgb(0_0_0/0.4)] sm:text-6xl">{rating.grade ?? "–"}</div>
       </div>
-      <h3 className="mt-3 text-center text-[17px] font-extrabold leading-tight font-stretch-expanded sm:text-xl">{MODE_META[mode].title}</h3>
+      <h3 className="mt-3 text-center font-heading text-[17px] font-extrabold leading-tight font-stretch-expanded sm:text-xl">{t.modeName[mode]}</h3>
       <p className="tabular mt-1 text-center text-[13px] text-soft sm:text-[15px]">
         {summary.total === 0
           ? t.noData
@@ -277,7 +276,7 @@ function BackupPanel() {
   return (
     <Panel className="mt-14 flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:gap-8 sm:p-6">
       <div className="flex-1">
-        <h2 className="text-xl font-extrabold">{t.backupTitle}</h2>
+        <h2 className="font-heading text-xl font-extrabold">{t.backupTitle}</h2>
         <p className="mt-1 text-sm leading-relaxed text-soft">{t.backupNote}</p>
         {message && <p className="mt-2 text-sm font-bold">{message}</p>}
       </div>

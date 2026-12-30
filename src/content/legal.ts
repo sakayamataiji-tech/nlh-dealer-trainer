@@ -29,9 +29,9 @@ export function privacyPolicy(lang: Lang): LegalDoc {
         {
           heading: "2. 端末内に保存される情報",
           body: [
-            "トレーニングの成績（回答結果・回答時間・難易度・設定・言語など）は、利用者のブラウザのローカルストレージにのみ保存され、運営者のサーバー等に送信されることはありません。",
+            "トレーニングの成績（回答結果・回答時間・レベル・設定・言語など）は、利用者のブラウザのローカルストレージにのみ保存され、運営者のサーバー等に送信されることはありません。",
             "オフラインでも利用できるよう、本サービスのプログラムや画像をブラウザのキャッシュ（Service Worker）に保存します。",
-            "これらのデータは、ブラウザのサイトデータ削除や、本サービスの成績画面の「成績をリセット」で削除できます。",
+            "これらのデータは、ブラウザのサイトデータ削除や、本サービスの成績画面の「成績を消す」で削除できます。",
           ],
         },
         { heading: "3. Cookie・アクセス解析", body: ["本サービスは Cookie を使用せず、アクセス解析ツールや広告も利用していません。導入する場合は本ポリシーを改定してお知らせします。"] },
@@ -54,7 +54,7 @@ export function privacyPolicy(lang: Lang): LegalDoc {
         body: [
           "Your training results (answers, answer times, difficulty, settings, language, etc.) are stored only in your browser's local storage and are never sent to the Operator.",
           "To work offline, the Service stores its program files and images in your browser cache (Service Worker).",
-          "You can delete this data by clearing the site data in your browser or with “Reset results” on the Stats screen.",
+          "You can delete this data by clearing the site data in your browser or with “Delete results” on the Stats screen.",
         ],
       },
       { heading: "3. Cookies and analytics", body: ["The Service uses no cookies, analytics tools or advertising. If this changes, this policy will be updated first."] },
@@ -75,7 +75,7 @@ export function termsOfUse(lang: Lang): LegalDoc {
       title: "利用規約",
       intro: `本規約は、${op}（以下「運営者」）が提供する ${SITE.name}（以下「本サービス」）の利用条件を定めるものです。利用者は本規約に同意のうえ本サービスを利用するものとします。`,
       sections: [
-        { heading: "1. サービス内容", body: ["本サービスは、ノーリミット・ホールデムのディーラー業務（役判定・勝者判定・ポット計算・サイドポット計算）を練習するための無料のトレーニングツールです。"] },
+        { heading: "1. サービス内容", body: ["本サービスは、ノーリミット・ホールデムのディーラー業務（役判定・勝者判定・サイドポット・レーキ計算）を練習するための無料のトレーニングツールです。"] },
         {
           heading: "2. 免責事項",
           body: [
@@ -98,7 +98,7 @@ export function termsOfUse(lang: Lang): LegalDoc {
     title: "Terms of Use",
     intro: `These terms set the conditions for using ${SITE.name} (the "Service") provided by ${op} (the "Operator"). By using the Service you agree to them.`,
     sections: [
-      { heading: "1. The Service", body: ["The Service is a free training tool for No-Limit Hold'em dealing skills: hand reading, winner judgment, pot and side pot calculation."] },
+      { heading: "1. The Service", body: ["The Service is a free training tool for No-Limit Hold'em dealing skills: hand reading, winner judgment, side pots and rake."] },
       {
         heading: "2. Disclaimer",
         body: [

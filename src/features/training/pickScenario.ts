@@ -1,6 +1,6 @@
 import { generateScenario as generate, type GenerateOptions } from "@/engine/scenarioGenerator";
 import { TRAINING_MODES, type Level, type Scenario, type TrainingMode } from "@/engine/scenarioTypes";
-import { skillModes, type SkillTag } from "@/engine/skills";
+import { skillModes } from "@/engine/skills";
 import { pick, weightedPick, type Rng } from "@/engine/shuffle";
 import { weaknesses } from "@/stats/aggregate";
 import type { CashSettings, StatsData } from "@/stats/types";
@@ -41,10 +41,10 @@ export function pickScenario(modeKey: SessionModeKey, stats: StatsData, rng: Rng
     }
     const item = weightedPick(rng, weak.map((w) => ({ value: w, weight: 1.1 - w.accuracy })));
     if (item.kind === "mode") {
-      const m = item.key as TrainingMode;
+      const m = item.key;
       return generateScenario(m, levelOf(m), { rng });
     }
-    const skill = item.key as SkillTag;
+    const skill = item.key;
     const m = pick(rng, skillModes(skill).filter((x) => (TRAINING_MODES as readonly TrainingMode[]).includes(x)));
     // The board-card step is a question part, not a scenario property: just make sure it is asked.
     if (skill === "board-card-selection") return generate(m, levelOf(m), { rng, selectBoardCards: true, players: m === "hand" ? undefined : playersOf(m) });

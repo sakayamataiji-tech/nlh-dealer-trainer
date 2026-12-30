@@ -1,6 +1,6 @@
 import type { ActiveMode, Level } from "@/engine/scenarioTypes";
 import { TRAINING_MODES, LEVELS } from "@/engine/scenarioTypes";
-import { SKILLS, skillModes, type SkillTag } from "@/engine/skills";
+import { skillModes, type SkillTag } from "@/engine/skills";
 import type { AnswerRecord } from "./types";
 
 export interface Summary {
@@ -50,7 +50,7 @@ function mainPartCorrect(r: AnswerRecord): boolean {
  * Accuracy per skill. Scenario skills (e.g. Straight Detection) are judged on the main
  * question only; the board-card step is tracked on its own as "board-card-selection".
  */
-export function bySkill(records: readonly AnswerRecord[]): { skill: SkillTag; label: string; summary: Summary }[] {
+export function bySkill(records: readonly AnswerRecord[]): { skill: SkillTag; summary: Summary }[] {
   const map = new Map<SkillTag, AnswerRecord[]>();
   const add = (s: SkillTag, r: AnswerRecord) => {
     const list = map.get(s);
@@ -64,7 +64,7 @@ export function bySkill(records: readonly AnswerRecord[]): { skill: SkillTag; la
     // Older POT records carried the rake as extra parts; RAKE records have the "rake" skill already.
     if (r.parts?.rake !== undefined && !r.skills.includes("rake")) add("rake", { ...r, correct: r.parts.rake && (r.parts.jackpot ?? true) && (r.parts.payout ?? true) });
   }
-  return [...map.entries()].map(([skill, rs]) => ({ skill, label: SKILLS[skill].label, summary: summarize(rs) }));
+  return [...map.entries()].map(([skill, rs]) => ({ skill, summary: summarize(rs) }));
 }
 
 /** Longest run of consecutive correct answers in a list. */
@@ -126,19 +126,12 @@ export function dealerRating(records: readonly AnswerRecord[]): { modes: Record<
 
 /* ---------------- Weakness ---------------- */
 
-export interface WeaknessItem {
-  kind: "mode" | "skill";
-  key: string;
-  label: string;
-  accuracy: number;
-  attempts: number;
-}
+/** A whole training or a single skill; its name in words comes from src/i18n. */
+export type WeaknessItem = ({ kind: "mode"; key: ActiveMode } | { kind: "skill"; key: SkillTag }) & { accuracy: number; attempts: number };
 
 export const WEAKNESS_MIN_ATTEMPTS = 3;
 export const WEAKNESS_THRESHOLD = 0.9;
 export const WEAKNESS_WINDOW = 300;
-
-const MODE_LABEL: Record<ActiveMode, string> = { hand: "Hand reading", winner: "Winner", sidepot: "Side pot", rake: "Rake" };
 
 /** Skills that can still be trained (not only in the retired POT mode). */
 function trainable(skill: SkillTag): boolean {
@@ -150,18 +143,18 @@ export function weaknesses(records: readonly AnswerRecord[]): WeaknessItem[] {
   const recent = records.slice(-WEAKNESS_WINDOW);
   const items: WeaknessItem[] = [];
   for (const [mode, s] of Object.entries(byMode(recent)) as [ActiveMode, Summary][]) {
-    if (s.total >= WEAKNESS_MIN_ATTEMPTS && s.accuracy! < WEAKNESS_THRESHOLD) items.push({ kind: "mode", key: mode, label: MODE_LABEL[mode], accuracy: s.accuracy!, attempts: s.total });
+    if (s.total >= WEAKNESS_MIN_ATTEMPTS && s.accuracy! < WEAKNESS_THRESHOLD) items.push({ kind: "mode", key: mode, accuracy: s.accuracy!, attempts: s.total });
   }
-  for (const { skill, label, summary } of bySkill(recent)) {
-    if (trainable(skill) && summary.total >= WEAKNESS_MIN_ATTEMPTS && summary.accuracy! < WEAKNESS_THRESHOLD) items.push({ kind: "skill", key: skill, label, accuracy: summary.accuracy!, attempts: summary.total });
+  for (const { skill, summary } of bySkill(recent)) {
+    if (trainable(skill) && summary.total >= WEAKNESS_MIN_ATTEMPTS && summary.accuracy! < WEAKNESS_THRESHOLD) items.push({ kind: "skill", key: skill, accuracy: summary.accuracy!, attempts: summary.total });
   }
   return items.sort((a, b) => a.accuracy - b.accuracy || b.attempts - a.attempts);
 }
 
-/** Weakest skill in a set of answers (for session results). */
-export function weakestSkill(records: readonly AnswerRecord[]): string | null {
+/** Weakest skill in a set of answers (for session results); null when nothing was missed. */
+export function weakestSkill(records: readonly AnswerRecord[]): SkillTag | null {
   const rows = bySkill(records).filter((r) => r.summary.total - r.summary.correct > 0);
   if (rows.length === 0) return null;
   rows.sort((a, b) => a.summary.accuracy! - b.summary.accuracy! || b.summary.total - a.summary.total);
-  return rows[0].label;
+  return rows[0].skill;
 }

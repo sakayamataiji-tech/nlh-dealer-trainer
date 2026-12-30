@@ -15,7 +15,8 @@ export function Onboarding() {
           <BrandMark className="h-12 w-12" />
           <LanguageToggle />
         </div>
-        <h2 id="onb-title" className="mt-5 text-[1.625rem] font-black leading-tight sm:text-3xl">
+        <p className="mt-4 text-[13px] font-semibold leading-relaxed text-soft">{t.onbAbout}</p>
+        <h2 id="onb-title" className="mt-3 font-heading text-[1.625rem] font-black leading-tight sm:text-3xl">
           {t.onbTitle}
         </h2>
         <p className="mt-1.5 text-[15px] leading-relaxed text-soft">{t.onbBody}</p>
@@ -24,7 +25,7 @@ export function Onboarding() {
             <button key={o.value} type="button" onClick={() => statsStore.setExperience(o.value)} className="key group flex h-[68px] items-center gap-4 rounded-2xl px-4 text-left">
               <LevelChip level={o.level} className="h-11 w-11 transition-transform group-hover:scale-110" />
               <span className="flex-1 text-lg font-extrabold">{t.experience[o.value]}</span>
-              <span className="text-[13px] font-semibold text-soft">LV {o.level}</span>
+              <span className="text-[13px] font-semibold text-soft">{t.onbFrom(o.level)}</span>
             </button>
           ))}
         </div>

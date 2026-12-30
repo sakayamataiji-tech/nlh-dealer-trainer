@@ -1,8 +1,14 @@
+"use client";
 import type { ReactNode } from "react";
+import { useI18n } from "@/i18n";
+import { cn } from "@/lib/utils";
 
 /**
  * Table and dealer's console. Phones: the console is a tray under the table, running to the edges.
  * From iPad landscape up they stand side by side.
+ *
+ * Every console reads the same way from top to bottom: where you are (Steps or Stages), what is
+ * asked (Question), and the thing to press.
  */
 export function ModeLayout({ table, panel }: { table: ReactNode; panel: ReactNode }) {
   return (
@@ -16,22 +22,69 @@ export function ModeLayout({ table, panel }: { table: ReactNode; panel: ReactNod
 export function Question({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
   return (
     <div>
-      <h2 className="text-[19px] font-extrabold leading-snug short:text-[17px] lg:text-2xl">{children}</h2>
-      {sub && <p className="mt-0.5 text-[13px] leading-snug text-soft short:hidden">{sub}</p>}
+      <h2 className="font-heading text-[19px] font-extrabold leading-snug short:text-[17px] lg:text-2xl">{children}</h2>
+      {sub && <p className="mt-0.5 text-[13px] leading-snug text-soft short:hidden lg:mt-1">{sub}</p>}
     </div>
   );
 }
 
-/** Numbers asked one after another: what is done, what is asked now, what is still to come. */
-export function Steps({ steps, current }: { steps: { key: string; label: string; value?: string }[]; current: number }) {
+export interface StepItem {
+  key: string;
+  label: string;
+  /** The answer given, once there is one. */
+  value?: string;
+}
+
+const bar = (now: boolean, done: boolean) => cn("block h-1 rounded-full transition-colors duration-200", now ? "bg-ivory" : done ? "bg-ivory/60" : "bg-ivory/20");
+
+/**
+ * The way through one question: what is answered, what is asked now, what is still to come.
+ * An answered step shows its answer, and pressing it goes back to correct it.
+ */
+export function Steps({ steps, current, onSelect }: { steps: StepItem[]; current: number; onSelect?: (i: number) => void }) {
+  const { t } = useI18n();
   if (steps.length < 2) return null;
   return (
     <ol className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
-      {steps.map((s, i) => (
-        <li key={s.key} aria-current={i === current ? "step" : undefined} className={i > current ? "text-ivory/60" : "text-ivory"}>
-          <span className={`block h-1 rounded-full ${i < current ? "bg-ivory/70" : i === current ? "bg-ivory" : "bg-ivory/20"}`} />
-          <span className="mt-1 block truncate text-xs font-bold leading-none">{s.label}</span>
-          <span className="tabular mt-0.5 block h-4 truncate text-[15px] font-extrabold leading-none">{i < current ? s.value : <span className="opacity-40">–</span>}</span>
+      {steps.map((s, i) => {
+        const now = i === current;
+        const done = !now && s.value !== undefined;
+        const fixable = done && !!onSelect;
+        const body = (
+          <>
+            <span className={bar(now, done)} />
+            <span className={cn("mt-1 block truncate text-xs font-bold leading-none", !now && "text-ivory/70")}>{s.label}</span>
+            <span className="tabular mt-1 flex h-[17px] items-baseline gap-2 text-[15px] font-extrabold leading-none">
+              <span className={cn("truncate", fixable && steps.length > 2 && "underline decoration-ivory/50 decoration-dotted underline-offset-[3px]")}>{done ? s.value : ""}</span>
+              {/* Two steps leave room to say it; with more, the dotted line under the answer has to do. */}
+              {fixable && steps.length === 2 && <span className="shrink-0 rounded-[5px] bg-ivory/15 px-1.5 py-0.5 text-xs font-bold">{t.fixIt}</span>}
+            </span>
+          </>
+        );
+        return (
+          <li key={s.key} aria-current={now ? "step" : undefined} className="min-w-0">
+            {fixable ? (
+              <button type="button" tabIndex={-1} onClick={() => onSelect(i)} aria-label={`${s.label} ${s.value} ${t.fixIt}`} className="-mt-2 block w-full pt-2 text-left hover:text-ivory">
+                {body}
+              </button>
+            ) : (
+              <div>{body}</div>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** How far the hand on the table has come. */
+export function Stages({ labels, current }: { labels: string[]; current: number }) {
+  return (
+    <ol className="flex gap-1.5">
+      {labels.map((label, i) => (
+        <li key={label} aria-current={i === current ? "step" : undefined} className="flex-auto">
+          <span className={bar(i === current, i < current)} />
+          <span className={cn("mt-1 block text-center text-xs font-bold leading-none", i !== current && "text-ivory/60")}>{label}</span>
         </li>
       ))}
     </ol>

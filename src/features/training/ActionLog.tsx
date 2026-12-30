@@ -3,32 +3,8 @@ import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import type { TableAction, Street } from "@/engine/actions";
 import { STREETS } from "@/engine/actions";
-import { useI18n } from "@/i18n";
+import { useI18n, type Messages } from "@/i18n";
 import { cn, formatChips } from "@/lib/utils";
-
-export function actionText(a: TableAction): string {
-  const amt = a.amount !== undefined ? ` ${formatChips(a.amount)}` : "";
-  switch (a.type) {
-    case "ante":
-      return `ANTE${amt}`;
-    case "post_sb":
-      return `POST SB${amt}`;
-    case "post_bb":
-      return `POST BB${amt}`;
-    case "fold":
-      return "FOLD";
-    case "check":
-      return "CHECK";
-    case "call":
-      return `CALL${amt}`;
-    case "bet":
-      return `BET${amt}`;
-    case "raise":
-      return `RAISE${amt}`;
-    case "allin":
-      return `ALL-IN${amt}`;
-  }
-}
 
 const TYPE_STYLE: Record<TableAction["type"], string> = {
   ante: "text-soft",
@@ -48,8 +24,8 @@ interface Row {
   type: TableAction["type"];
 }
 
-/** Collapse a run of antes posted by every player into one row ("ALL  ANTE 25 × 6"). */
-function rowsFor(actions: TableAction[], nameOf: (id: string) => string): Row[] {
+/** One row per action; a run of antes posted by every player becomes a single row ("全員 アンティ 25 × 6"). */
+function rowsFor(actions: TableAction[], nameOf: (id: string) => string, t: Messages): Row[] {
   const rows: Row[] = [];
   for (let i = 0; i < actions.length; i++) {
     const a = actions[i];
@@ -58,28 +34,30 @@ function rowsFor(actions: TableAction[], nameOf: (id: string) => string): Row[] 
       while (j + 1 < actions.length && actions[j + 1].type === "ante" && actions[j + 1].amount === a.amount) j++;
       const count = j - i + 1;
       if (count > 1) {
-        rows.push({ who: "ALL", text: `ANTE ${formatChips(a.amount ?? 0)} × ${count}`, type: "ante" });
+        rows.push({ who: t.everyone, text: `${t.action.ante} ${formatChips(a.amount ?? 0)} × ${count}`, type: "ante" });
         i = j;
         continue;
       }
     }
-    rows.push({ who: nameOf(a.playerId), text: actionText(a), type: a.type });
+    rows.push({ who: nameOf(a.playerId), text: `${t.action[a.type]}${a.amount !== undefined ? ` ${formatChips(a.amount)}` : ""}`, type: a.type });
   }
   return rows;
 }
 
 /** Street-grouped action list. Raise/bet/all-in amounts are "to" (street total). */
 export function ActionLog({ actions, nameOf }: { actions: TableAction[]; nameOf: (id: string) => string }) {
+  const { t } = useI18n();
   const streets = STREETS.filter((s) => actions.some((a) => a.street === s));
   return (
     <div className="flex flex-col gap-3">
       {streets.map((s: Street) => (
         <div key={s}>
-          <div className="mb-1 text-[13px] font-bold text-soft">{s[0].toUpperCase() + s.slice(1)}</div>
+          <div className="mb-1 text-[13px] font-bold text-soft">{t.street[s]}</div>
           <ol className="tabular grid grid-cols-[4rem_1fr] gap-x-3 gap-y-0.5 text-[15px]">
             {rowsFor(
               actions.filter((a) => a.street === s),
               nameOf,
+              t,
             ).map((row, i) => (
               <li key={i} className="contents">
                 <span className="text-soft">{row.who}</span>

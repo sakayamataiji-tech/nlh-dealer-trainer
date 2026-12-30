@@ -20,7 +20,7 @@ import { LiveTimer } from "./LiveTimer";
 import { Verdict } from "./Verdict";
 import { SessionResult } from "./SessionResult";
 import { SetupScreen } from "./SetupScreen";
-import { MODE_META, MODE_SUIT, suitOfMode, type SessionModeKey } from "./modeMeta";
+import { MODE_SUIT, suitOfMode, type SessionModeKey } from "./modeMeta";
 import { useI18n } from "@/i18n";
 import { pickScenario } from "./pickScenario";
 import type { AnsweredState } from "./types";
@@ -53,7 +53,7 @@ export function TrainingSession({ modeKey }: { modeKey: SessionModeKey }) {
     window.scrollTo({ top: 0 });
     setScenario(s);
     setAnswered(null);
-    // POT / WINNER: the timer starts when the hand playback has finished.
+    // Winner (and the old pot mode): the timer starts when the hand has been played back.
     setStartedAt(s.mode === "pot" || s.mode === "winner" ? null : performance.now());
   }, []);
   const startTimer = useCallback(() => setStartedAt((t) => t ?? performance.now()), []);
@@ -93,7 +93,8 @@ export function TrainingSession({ modeKey }: { modeKey: SessionModeKey }) {
       const timeMs = performance.now() - startedAt;
       const grade = gradeAnswer(scenario, answer);
       const speed = rateSpeed(timeMs, scenario.targetSeconds);
-      const streak = grade.correct ? statsStore.current.streak.current + 1 : 0;
+      const before = statsStore.current.streak.current;
+      const streak = grade.correct ? before + 1 : 0;
       const score = scoreAnswer(grade.correct, speed, streak, scenario.level);
       const record: AnswerRecord = {
         id: uid(),
@@ -110,7 +111,7 @@ export function TrainingSession({ modeKey }: { modeKey: SessionModeKey }) {
       };
       statsStore.recordAnswer(record);
       setRecords((rs) => [...rs, record]);
-      setAnswered({ answer, grade, timeMs, speed, score });
+      setAnswered({ answer, grade, timeMs, speed, score, lostStreak: grade.correct ? 0 : before });
       // Pre-generate the next scenario while the user reads the explanation (tempo).
       setTimeout(() => {
         nextRef.current = pickScenario(modeKey, statsStore.current);
@@ -168,39 +169,44 @@ export function TrainingSession({ modeKey }: { modeKey: SessionModeKey }) {
   if (!stats) return <div data-cloth={suit ?? "room"} className="min-h-dvh bg-room" />;
 
   if (phase === "setup") return <SetupScreen modeKey={modeKey} onStart={start} />;
-  if (phase === "result" && summary) return <SessionResult summary={summary} records={records} suit={suit} onRetry={start} />;
+  if (phase === "result" && summary) return <SessionResult summary={summary} records={records} suit={suit} onStart={start} />;
   if (!scenario) return null;
 
-  const total = session.current.length;
+  const total = session.current.length === "endless" ? null : session.current.length;
+  const number = records.length + (answered ? 0 : 1);
+  const streak = stats.streak.current;
   return (
     <div data-cloth={suit ?? "room"} className="mx-auto flex min-h-dvh w-full max-w-[1480px] flex-col">
       <header className="px-3 pb-2 pt-1.5 short:pb-1.5 short:pt-0.5 lg:px-6 lg:pb-4 lg:pt-3">
         <div className="flex h-10 items-center gap-1 short:h-9 lg:h-14 lg:gap-2">
-          <Link href="/" className="-ml-1 flex h-10 w-9 shrink-0 items-center justify-center rounded-xl text-soft hover:text-ivory" aria-label="Home">
+          <Link href="/" className="-ml-1 flex h-10 w-9 shrink-0 items-center justify-center rounded-xl text-soft hover:text-ivory" aria-label={t.backHome}>
             <ChevronLeft className="h-6 w-6" strokeWidth={2.6} />
           </Link>
-          {suit && <Suit suit={suit} className={cn("h-[18px] w-[18px] shrink-0 lg:h-6 lg:w-6", total === "endless" && "max-[389px]:hidden")} />}
-          <h1 className="ml-1 min-w-0 truncate text-[15px] font-extrabold font-stretch-expanded max-[374px]:text-[13px] lg:text-xl">{MODE_META[scenario.mode === "pot" ? "rake" : scenario.mode].title}</h1>
-          <span className={cn("tabular ml-1.5 shrink-0 text-[13px] font-bold text-soft lg:text-base", total === "endless" && "max-sm:hidden")}>LV {scenario.level}</span>
+          {suit && <Suit suit={suit} className={cn("h-[18px] w-[18px] shrink-0 lg:h-6 lg:w-6", total === null && "max-sm:hidden")} />}
+          <h1 className="ml-1 min-w-0 truncate font-heading text-[15px] font-extrabold font-stretch-expanded max-[374px]:text-[13px] lg:text-xl">{t.modeName[scenario.mode]}</h1>
+          <span className="tabular ml-1.5 shrink-0 text-[13px] font-bold text-soft lg:text-base">{t.questionOf(number, total)}</span>
           <div className="ml-auto flex shrink-0 items-center gap-2.5 lg:gap-6">
-            {total === "endless" && (
-              <button type="button" className="key h-8 rounded-lg px-2.5 text-[13px] font-extrabold" onClick={() => finish(records)} aria-label="End session">
-                END
+            {total === null && (
+              <button type="button" data-end className="key h-8 rounded-lg px-2.5 text-[13px] font-extrabold" onClick={() => finish(records)}>
+                {t.end}
               </button>
             )}
-            <div className="tabular flex items-center gap-1 text-lg font-extrabold leading-none lg:text-2xl" aria-label={`${t.streak} ${stats.streak.current}`}>
-              <Flame className={cn("h-[18px] w-[18px] lg:h-6 lg:w-6", stats.streak.current > 0 ? "fill-warn text-warn" : "text-soft")} strokeWidth={2.4} />
-              {stats.streak.current}
-            </div>
+            {streak > 1 && (
+              <div className="tabular flex animate-pop items-center gap-1 text-[13px] font-extrabold leading-none lg:text-base">
+                <Flame className="h-4 w-4 fill-warn text-warn lg:h-5 lg:w-5" strokeWidth={2.4} />
+                <span className="max-sm:hidden">{t.streakN(streak)}</span>
+                <span className="sm:hidden">{total === null ? streak : t.streakShort(streak)}</span>
+              </div>
+            )}
             <div className="min-w-[4.25rem] lg:min-w-24">
               <LiveTimer startedAt={startedAt} stoppedMs={answered ? answered.timeMs : null} />
             </div>
           </div>
         </div>
-        <Progress results={records.map((r) => r.correct)} total={total === "endless" ? null : total} open={!answered} />
+        <Progress results={records.map((r) => r.correct)} total={total} open={!answered} />
       </header>
       <LightContext.Provider value={light}>
-        {renderMode(scenario, answered, onAnswer, startTimer, answered ? <Verdict answered={answered} onNext={next} nextLabel={isLast ? "RESULT" : "NEXT"} /> : null)}
+        {renderMode(scenario, answered, onAnswer, startTimer, answered ? <Verdict answered={answered} onNext={next} nextLabel={isLast ? t.seeResult : t.nextQuestion} /> : null)}
       </LightContext.Provider>
     </div>
   );

@@ -5,7 +5,7 @@ import type { ActiveMode, Level } from "@/engine/scenarioTypes";
 import { Suit } from "@/components/Suit";
 import { TableLight, type LightState } from "@/components/table/TableLight";
 import { TableTop } from "@/components/table/TableTop";
-import { MODE_META, MODE_SUIT } from "@/features/training/modeMeta";
+import { MODE_SLUG, MODE_SUIT } from "@/features/training/modeMeta";
 import { useI18n } from "@/i18n";
 import { PHONE, useBox, useMedia } from "@/lib/useBox";
 import { cn, formatPercent } from "@/lib/utils";
@@ -32,7 +32,7 @@ export function HomeTable({ levels, accuracy }: { levels: Record<ActiveMode, Lev
         {MODES.map((m, i) => (
           <Link
             key={m}
-            href={`/train/${MODE_META[m].slug}/`}
+            href={`/train/${MODE_SLUG[m]}/`}
             data-cloth={MODE_SUIT[m]}
             className="group relative flex flex-col items-center justify-center overflow-hidden text-center outline-none"
           >
@@ -44,12 +44,11 @@ export function HomeTable({ levels, accuracy }: { levels: Record<ActiveMode, Lev
                 i > 1 ? "mt-[7%] sm:mt-[1.5%]" : "-mt-[7%] sm:-mt-[1.5%]",
               )}
             />
-            <span className={cn("relative flex flex-col items-center", i > 1 ? "translate-y-5 sm:translate-y-4" : "-translate-y-5 sm:-translate-y-2")}>
-              <span className="max-w-[7.5rem] text-[1.375rem] font-extrabold leading-[1.02] font-stretch-expanded sm:max-w-none sm:text-3xl lg:text-[2.75rem] 2xl:text-[3.25rem]">{MODE_META[m].title}</span>
-              <span className="mt-1.5 text-[13px] font-bold sm:text-base">{t.modeSub[m]}</span>
+            <span className={cn("relative flex flex-col items-center", i > 1 ? "translate-y-5 sm:translate-y-4" : "-translate-y-5 sm:translate-y-0")}>
+              <span className="max-w-[9.5rem] font-heading text-2xl max-[379px]:text-[1.3125rem] font-black leading-[1.05] font-stretch-expanded sm:max-w-none sm:text-[2rem] lg:text-[2.75rem] 2xl:text-[3.25rem]">{t.modeName[m]}</span>
+              <span className="mt-1.5 text-[13px] font-bold sm:text-base lg:mt-2.5 lg:text-lg">{t.modeDo[m]}</span>
               <span className="tabular mt-1.5 text-xs font-bold text-ivory/90 sm:text-sm">
-                LV {levels?.[m] ?? 1}
-                {accuracy?.[m] != null && ` · ${formatPercent(accuracy[m])}`}
+                {t.homeMeta(levels?.[m] ?? 1, accuracy?.[m] != null ? formatPercent(accuracy[m]) : null)}
               </span>
             </span>
           </Link>
@@ -61,7 +60,7 @@ export function HomeTable({ levels, accuracy }: { levels: Record<ActiveMode, Lev
       >
         <span className="absolute inset-[6.5%] rounded-full border border-ink/20" />
         <Shuffle className="h-4 w-4 sm:h-6 sm:w-6" strokeWidth={2.5} />
-        <span className="mt-0.5 text-xl font-black leading-tight font-stretch-expanded sm:text-3xl">{t.quickTitle}</span>
+        <span className="mt-0.5 font-heading text-xl font-black leading-tight font-stretch-expanded sm:text-[1.75rem]">{t.modeName.quick}</span>
         <span className="text-[11px] font-bold sm:text-sm">{t.quickShort}</span>
       </Link>
     </nav>

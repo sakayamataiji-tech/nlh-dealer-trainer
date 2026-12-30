@@ -1,8 +1,8 @@
 "use client";
-import { Fragment, useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { Check, Undo2, X } from "lucide-react";
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { Check, X } from "lucide-react";
 import type { Card } from "@/engine/cards";
-import { CardRow, PlayingCard } from "@/components/PlayingCard";
+import { PlayingCard } from "@/components/PlayingCard";
 import { useTableSizes } from "@/components/PokerTable";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/panel";
@@ -11,13 +11,12 @@ import { cn } from "@/lib/utils";
 import { Question } from "./ModeLayout";
 
 /**
- * Shared "push up the board cards that play" step (HAND READING and WINNER).
- * Keys while active: 1–5 toggle board cards, Enter confirms, Esc / Backspace goes back.
+ * Shared "push up the board cards that play" step (hand reading and winner).
+ * Keys while active: 1–5 toggle board cards, Enter answers, Esc / Backspace goes back.
  */
 export function useBoardCardStep(board: readonly Card[], active: boolean, onSubmit: (cards: Card[]) => void, onBack: () => void) {
   const [raised, setRaised] = useState<Card[]>([]);
   const toggle = useCallback((c: Card) => setRaised((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c])), []);
-  const reset = useCallback(() => setRaised([]), []);
   const canSubmit = raised.length >= 3 && raised.length <= 5;
   const submit = useCallback(() => {
     if (raised.length >= 3 && raised.length <= 5) onSubmit(board.filter((c) => raised.includes(c)));
@@ -47,7 +46,7 @@ export function useBoardCardStep(board: readonly Card[], active: boolean, onSubm
     return () => window.removeEventListener("keydown", onKey);
   }, [active, board, toggle, submit, back]);
 
-  return { raised, toggle, reset, canSubmit, submit, back };
+  return { raised, toggle, canSubmit, submit, back };
 }
 
 /**
@@ -67,6 +66,7 @@ export function BoardCards({
   onToggle?: (c: Card) => void;
   faded?: boolean;
 }) {
+  const { t } = useI18n();
   const { board: w } = useTableSizes();
   const lift = Math.round(w * 0.24);
   return (
@@ -81,11 +81,12 @@ export function BoardCards({
             {interactive ? (
               <button
                 type="button"
+                data-board-card={i + 1}
                 onClick={() => onToggle?.(c)}
                 className="group relative block rounded-lg transition-transform hover:brightness-105 active:scale-95"
                 style={move}
                 aria-pressed={up}
-                aria-label={`board card ${i + 1}`}
+                aria-label={t.boardCard(i + 1)}
               >
                 {card}
                 <span className="absolute -bottom-6 left-1/2 hidden -translate-x-1/2 text-[13px] font-bold text-soft lg:block">{i + 1}</span>
@@ -104,62 +105,26 @@ export function BoardCards({
   );
 }
 
-/** First answer, kept on screen during the card step, with a way back. */
-export function PickedSummary({ label, value, onBack }: { label: string; value: ReactNode; onBack: () => void }) {
-  const { t } = useI18n();
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <div className="min-w-0">
-        <div className="text-[13px] font-bold text-soft">{label}</div>
-        <div className="truncate text-xl font-extrabold leading-tight font-stretch-semi-expanded">{value}</div>
-      </div>
-      <Button size="sm" onClick={onBack}>
-        <Undo2 className="h-4 w-4" strokeWidth={2.6} /> {t.change} <Kbd>Esc</Kbd>
-      </Button>
-    </div>
-  );
-}
-
-/** Instruction + confirm button. */
+/** The question about the board cards, and the button that answers. */
 export function CardStepPanel({ title, count, canSubmit, onSubmit }: { title: ReactNode; count: number; canSubmit: boolean; onSubmit: () => void }) {
   const { t } = useI18n();
   return (
     <div className="flex animate-rise flex-col gap-3">
-      <Question sub={t.cardsInstruction}>{title}</Question>
-      <Button variant="primary" size="lg" className="w-full" disabled={!canSubmit} onClick={onSubmit}>
-        {t.confirmCards(count)} <Kbd className="bg-ink/8 text-ink/70">Enter</Kbd>
+      <Question sub={t.cardsQSub}>{title}</Question>
+      <Button variant="primary" size="lg" className="w-full" data-enter disabled={!canSubmit} onClick={onSubmit}>
+        {canSubmit ? t.cardsConfirm(count) : t.cardsNeed} {canSubmit && <Kbd className="bg-ink/8 text-ink/70">Enter</Kbd>}
       </Button>
-      <div className="hidden text-[13px] text-soft md:block">{t.cardsKeys}</div>
-    </div>
-  );
-}
-
-/** What was answered, part by part, plus a correct example for the cards. */
-export function PartsResult({ rows, example }: { rows: { ok: boolean; label: string; value: ReactNode }[]; example?: { label: string; cards: Card[] } }) {
-  return (
-    <div className="grid grid-cols-[auto_auto_1fr] items-center gap-x-3 gap-y-2">
-      {rows.map((r) => (
-        <Fragment key={r.label}>
-          <Mark ok={r.ok} />
-          <span className="text-[13px] font-bold text-soft">{r.label}</span>
-          <span className="min-w-0 font-bold">{r.value}</span>
-        </Fragment>
-      ))}
-      {example && (
-        <>
-          <span className="col-span-2 text-right text-[13px] font-bold text-soft">{example.label}</span>
-          <CardRow cards={example.cards} size="xs" />
-        </>
-      )}
+      <div className="hidden text-[13px] text-soft lg:block">{t.cardsKeys}</div>
     </div>
   );
 }
 
 export function Mark({ ok, className }: { ok: boolean; className?: string }) {
+  const { t } = useI18n();
   const Icon = ok ? Check : X;
   return (
     <span className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-ink", ok ? "bg-good" : "bg-bad", className)}>
-      <Icon className="h-3.5 w-3.5" strokeWidth={4} aria-label={ok ? "OK" : "NG"} />
+      <Icon className="h-3.5 w-3.5" strokeWidth={4} aria-label={ok ? t.correct : t.incorrect} />
     </span>
   );
 }

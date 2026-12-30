@@ -24,12 +24,14 @@ src/engine/            Poker rules engine (framework-free, fully unit-tested)
   strategy.ts                         GTO-inspired bots: position-based preflop ranges (no limping), postflop play by real hand strength
   scenarioGenerator.ts                random scenarios per mode & level; answers derived by the engine
   grading.ts                          answer check, FAST/NORMAL/SLOW, score
+  explain.ts                          facts for the explanations: why a hand wins, how each pot adds up
   realTable/types.ts                  REAL TABLE MODE design (post-MVP)
 src/stats/             Stats schema (schemaVersion), repository interface, aggregations, rating, weakness
 src/features/training/ Session controller, setup and result screens, the 4 mode views
 src/components/        Cards, seats, bets, keypad; components/table/ draws the table itself (SVG) and places the seats
 src/app/               HOME, /train/[mode], /stats
-src/fonts/             Archivo (SIL OFL), bundled so the app looks the same offline
+src/i18n/              All wording (ja / en), hand names and descriptions
+src/fonts/             Archivo and M PLUS 1 (both SIL OFL), bundled so the app looks the same everywhere, also offline
 tests/                 Vitest suites
 ```
 
@@ -46,6 +48,8 @@ The four modes:
 - **Side pot** (♦): each player's total bet is on the table in front of them; work out the main pot, every side pot and the uncalled return.
 - **Rake** (♣): the hand is over and the final pot is shown; work out the rake, the jackpot drop and the payout under the house rules from the setup screen. It replaced the old Pot mode: `/train/pot/` still opens Rake, and old Pot results stay in the stats.
 
+Every question reads the same way: where you are (step bar), what is asked, and the thing to press. An answered step can be pressed to correct it before the last one is entered. After the answer comes the right one with its reason (`explain.ts`): the kicker that decided, `(8,000 − 4,000) × 4`, `35 × 10% = 3.5 → 4`.
+
 Bets are shown on the table, not in a text log. The action log with amounts is only available after answering (`src/engine/playback.ts`).
 
 ## The look
@@ -55,13 +59,14 @@ The app is a card room at night, seen from the dealer's seat.
 - **Four cloths.** Each mode has its own suit and table colour. `data-cloth="spade|heart|diamond|club|room"` on any element re-colours everything inside it; the tokens are at the top of `src/app/globals.css`.
 - **Ivory is what you touch** (cards, main buttons, the dealer button). `good`, `bad` and `warn` mean right, wrong and slow, so don't use them as decoration.
 - **The light around the table is the timer** (`TableLight`): one lap lasts until an answer counts as slow, then it turns green or red with the verdict.
+- **Headings and main buttons** use `font-heading`: Archivo for letters and figures, M PLUS 1 for Japanese. The Japanese file only holds the characters of the wording; `tests/headingFont.test.ts` fails when one is missing, and `scripts/subset-heading-font.py` cuts a new file.
 - **Phones.** The table takes whatever height the answer panel leaves. A mode sets that with `phoneFit` on `PokerTable` (`--rest` = height of everything else, `--min` / `--max` = limits), and `phoneSeats` in `components/table/geometry.ts` puts the seats on three sides so that they never cover the bets.
 
 ## Language, settings, storage
 
-Language: Japanese / English (toggle on the home and stats screens; first visit follows the browser language). Strings live in `src/i18n/messages.ts`; mode names and hand names stay in English in both.
+Language: Japanese / English (toggle on the home and stats screens; first visit follows the browser language). Strings live in `src/i18n/messages.ts` and `hands.ts`. Japanese is written for someone on their first day: Japanese words only, one word per thing (the list is at the top of `messages.ts`), and the English name of a hand next to the answer. Seat names (BTN, SB, BB …) are the same in both.
 
-Settings (training setup screen): player count (AUTO by level, or fixed 2–9), ante (none / BB ante = 1 BB / everyone = 1/8 BB — antes are dead money added to the main pot), the board-card step for Hand reading and Winner (any equivalent selection is accepted), and the house rules for Rake (blinds, %, MAX in BB, rounding, smallest chip, no flop no drop, jackpot drop).
+Settings (folded away on the setup screen, with a one-line summary): player count (automatic by level, or fixed 2–9), ante (none / BB ante = 1 BB / everyone = 1/8 BB — antes are dead money added to the main pot), the board-card step for Hand reading and Winner (any equivalent selection is accepted), and the house rules for Rake (blinds, %, cap in BB, rounding, smallest chip, no flop no drop, jackpot drop).
 
 Storage: `StatsRepository` (LocalStorage implementation) holds a single versioned document (`schemaVersion: 1`); swapping in a Supabase repository only requires implementing `load/save/clear`.
 

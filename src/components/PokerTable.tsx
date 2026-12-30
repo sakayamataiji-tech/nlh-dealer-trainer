@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type CSSProperties, type ReactNode } from "react";
 import { PHONE, useBox, useMedia } from "@/lib/useBox";
 import { cn } from "@/lib/utils";
 import type { SuitName } from "./Suit";
@@ -18,6 +18,8 @@ export interface TableSizes {
   /** Face-down cards at a seat (0 = no room for them). */
   back: number;
 }
+/** Phones: half the width of the widest action plate, plus a little air. */
+const PLATE_HALF = 56;
 const SizesContext = createContext<TableSizes>({ phone: false, board: 64, hole: 42, back: 28 });
 export const useTableSizes = () => useContext(SizesContext);
 
@@ -149,12 +151,14 @@ export function PokerTable({
 
         {ready && seats.map((seat, i) => {
           const p = places[staying.indexOf(i)];
+          // Phones: how far the action plate of a seat at the edge moves in, to stay on the screen.
+          const nudge = phone && p ? Math.min(w - PLATE_HALF, Math.max(PLATE_HALF, p.x)) - p.x : 0;
           return (
             <div
               key={i}
               data-seat={i}
               className={cn("absolute w-max -translate-x-1/2 -translate-y-1/2 transition-[left,top,opacity] duration-500 ease-out", !p && "pointer-events-none opacity-0")}
-              style={{ left: p?.x ?? mid.x, top: p?.y ?? 0 }}
+              style={{ left: p?.x ?? mid.x, top: p?.y ?? 0, "--nudge": `${nudge}px` } as CSSProperties}
               aria-hidden={!p}
             >
               {seat}

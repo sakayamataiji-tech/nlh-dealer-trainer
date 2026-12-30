@@ -14,15 +14,24 @@ const archivo = localFont({
   display: "swap",
 });
 
+/** Japanese headings and main buttons, cut down to the wording (see scripts/subset-heading-font.py). */
+const mplus = localFont({
+  src: "../fonts/mplus1-heading-ja.woff2",
+  variable: "--font-mplus",
+  weight: "700 900",
+  display: "swap",
+  adjustFontFallback: false,
+});
+
 const description =
-  "NLHディーラーのための判断力トレーニング。役判定・勝者判定・ポット計算・サイドポット計算を、実際の卓に近い形で練習できる無料アプリ。/ Free training app for No-Limit Hold'em dealers: hand reading, winner judgment, pot and side pot calculation.";
+  "NLHディーラーのための判断力トレーニング。役判定・勝者判定・サイドポット・レーキ計算を、実際の卓に近い形で練習できる無料アプリ。/ Free training app for No-Limit Hold'em dealers: hand reading, winner judgment, side pots and rake.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(`${SITE.url}/`),
   title: { default: `${SITE.name} — 速く、正確に、判断する。`, template: `%s | ${SITE.name}` },
   description,
   applicationName: SITE.name,
-  keywords: ["poker dealer", "NLH", "No-Limit Hold'em", "side pot", "pot calculation", "ポーカー", "ディーラー", "サイドポット", "トレーニング"],
+  keywords: ["poker dealer", "NLH", "No-Limit Hold'em", "side pot", "rake", "ポーカー", "ディーラー", "サイドポット", "レーキ", "トレーニング"],
   alternates: { canonical: "./" },
   openGraph: {
     type: "website",
@@ -48,7 +57,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ja" className={archivo.variable}>
+    <html lang="ja" className={`${archivo.variable} ${mplus.variable}`}>
       <body className="antialiased">
         <HtmlLang />
         <ServiceWorker />

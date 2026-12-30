@@ -69,6 +69,7 @@ export interface SessionSummary {
   avgTimeMs: number;
   bestStreak: number;
   score: number;
+  /** Skill tag (older sessions: its English name). */
   weakestSkill: string | null;
 }
 

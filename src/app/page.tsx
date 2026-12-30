@@ -39,28 +39,52 @@ export default function Home() {
         <HomeTable levels={stats?.settings.levels ?? null} accuracy={accuracy} />
 
         <section className="mt-6 grid gap-5 sm:mt-[clamp(1.5rem,4.5svh,3rem)] sm:grid-cols-[1fr_auto] sm:items-end">
-          <dl className="grid grid-cols-3 gap-3 sm:flex sm:gap-12">
-            <Figure label={t.accuracy} value={formatPercent(today?.accuracy ?? null)} note={today?.total ? `${t.today} ${t.todayCount(today.correct, today.total)}` : t.today} />
-            <Figure label={t.avgTime} value={today?.avgTimeMs != null ? formatSeconds(today.avgTimeMs, 1) : "—"} unit={today?.avgTimeMs != null ? t.sec : undefined} />
-            <Figure label={t.streak} value={String(stats?.streak.current ?? 0)} />
-          </dl>
-          <div className="flex gap-2.5">
-            <Link href="/train/weakness/" className="key group flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-2xl px-4 py-3 sm:min-w-80 sm:gap-4 sm:px-5">
-              <span className="min-w-0 flex-1">
-                <span className="block text-base font-extrabold">{t.weaknessCta}</span>
-                <span className="block text-[13px] leading-snug text-soft sm:truncate">{weak.length ? weak.map((w) => w.label).join(" / ") : t.modeSub.weakness}</span>
-              </span>
-              <ArrowRight className="h-5 w-5 shrink-0 transition-transform group-hover:translate-x-1" strokeWidth={2.5} />
-            </Link>
-            {/* Phones: the header has no room for this button. */}
-            <Link href="/stats/" className="key flex w-20 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl text-[13px] font-bold sm:hidden">
-              <BarChart3 className="h-5 w-5" strokeWidth={2.4} /> {t.stats}
-            </Link>
-          </div>
+          {stats && stats.records.length === 0 ? (
+            <FirstTime />
+          ) : (
+            <>
+              <dl className="grid grid-cols-3 gap-3 sm:flex sm:gap-12">
+                <Figure label={t.todayAccuracy} value={formatPercent(today?.accuracy ?? null)} note={today?.total ? t.todayCount(today.correct, today.total) : t.notToday} />
+                <Figure label={t.avgTime} value={today?.avgTimeMs != null ? formatSeconds(today.avgTimeMs, 1) : "—"} unit={today?.avgTimeMs != null ? t.sec : undefined} />
+                <Figure label={t.streak} value={String(stats?.streak.current ?? 0)} />
+              </dl>
+              <div className="flex gap-2.5">
+                <Link href="/train/weakness/" className="key group flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-2xl px-4 py-3 sm:min-w-80 sm:gap-4 sm:px-5">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-base font-extrabold">{t.weaknessCta}</span>
+                    <span className="block text-[13px] leading-snug text-soft sm:truncate">
+                      {weak.length ? weak.map((w) => (w.kind === "mode" ? t.modeName[w.key] : t.skill[w.key])).join(" / ") : t.modeDo.weakness}
+                    </span>
+                  </span>
+                  <ArrowRight className="h-5 w-5 shrink-0 transition-transform group-hover:translate-x-1" strokeWidth={2.5} />
+                </Link>
+                {/* Phones: the header has no room for this button. */}
+                <Link href="/stats/" className="key flex w-20 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl text-[13px] font-bold sm:hidden">
+                  <BarChart3 className="h-5 w-5" strokeWidth={2.4} /> {t.stats}
+                </Link>
+              </div>
+            </>
+          )}
         </section>
       </div>
       <SiteFooter />
     </main>
+  );
+}
+
+/** Nothing answered yet: where to begin. */
+function FirstTime() {
+  const { t } = useI18n();
+  return (
+    <>
+      <div className="max-w-xl">
+        <h2 className="font-heading text-lg font-extrabold leading-snug sm:text-2xl">{t.firstTitle}</h2>
+        <p className="mt-1 text-[13px] leading-relaxed text-soft sm:text-[15px]">{t.firstBody}</p>
+      </div>
+      <Link href="/train/hand/" className="plaque group flex h-14 items-center justify-center gap-2 rounded-2xl px-6 text-lg font-extrabold sm:min-w-72">
+        {t.firstCta} <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" strokeWidth={3} />
+      </Link>
+    </>
   );
 }
 
