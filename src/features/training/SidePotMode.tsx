@@ -1,15 +1,16 @@
 "use client";
 import { useState } from "react";
-import { Check, X } from "lucide-react";
 import type { SidePotScenario } from "@/engine/scenarioTypes";
-import { PokerTable } from "@/components/PokerTable";
-import { BetBadge, ChipAmount } from "@/components/Chips";
+import { BetBadge } from "@/components/Chips";
 import { NumberInput } from "@/components/NumberInput";
-import { Panel, Label } from "@/components/ui/panel";
-import { cn, formatChips } from "@/lib/utils";
+import { PokerTable } from "@/components/PokerTable";
+import { Seat } from "@/components/table/Seat";
 import { useI18n } from "@/i18n";
-import { ActionLog } from "./ActionLog";
-import { ModeLayout, Question } from "./ModeLayout";
+import { PHONE, useMedia } from "@/lib/useBox";
+import { cn, formatChips } from "@/lib/utils";
+import { ActionLogToggle } from "./ActionLog";
+import { Mark } from "./BoardCardStep";
+import { ModeLayout, Question, Steps } from "./ModeLayout";
 import type { ModeViewProps } from "./types";
 
 export function SidePotMode({ scenario, answered, onAnswer, verdict }: ModeViewProps<SidePotScenario>) {
@@ -17,11 +18,11 @@ export function SidePotMode({ scenario, answered, onAnswer, verdict }: ModeViewP
   const [step, setStep] = useState(0);
   const [value, setValue] = useState("");
   const [amounts, setAmounts] = useState<Record<string, number>>({});
-  const [showLog, setShowLog] = useState(false);
   const q = scenario.questions[step];
   const pr = scenario.potResult;
   const short = (id: string) => scenario.players.find((p) => p.id === id)!.name.replace("Player ", "");
-  const nameOf = (id: string) => scenario.players.find((p) => p.id === id)!.name;
+  /** pot0 → MAIN, pot1 → SIDE 1, return-S3 → 返却 D */
+  const shortName = (key: string) => (key === "pot0" ? "MAIN" : key.startsWith("pot") ? `SIDE ${key.slice(3)}` : t.returnShort(short(key.replace("return-", ""))));
 
   const submit = () => {
     if (!value || !q) return;
@@ -32,112 +33,92 @@ export function SidePotMode({ scenario, answered, onAnswer, verdict }: ModeViewP
     else onAnswer({ mode: "sidepot", amounts: next });
   };
 
-  const many = scenario.players.length >= 5;
+  const n = scenario.players.length;
+  const phone = useMedia(PHONE);
   const table = (
     <PokerTable
-      hideMobileFelt={!answered && pr.anteTotal === 0}
+      print="diamond"
+      phoneFit="[--rest:440px] [--min:204px] [--max:300px] short:[--rest:356px] short:[--min:190px]"
       center={
-        <div className="flex flex-col items-center gap-1 text-center">
-          <Label className="text-felt-line">{answered ? "POTS" : "SIDE POT"}</Label>
-          {answered ? (
-            <div className="flex flex-wrap justify-center gap-1">
-              {scenario.pots.pots.map((p) => (
-                <ChipAmount key={p.index} amount={p.amount} label={p.index === 0 ? "MAIN" : `S${p.index}`} tone={p.index === 0 ? "brass" : "blue"} />
-              ))}
-            </div>
-          ) : (
-            pr.anteTotal > 0 && (
-              <BetBadge amount={pr.anteTotal} label="ANTE" tone="muted" />
-            )
-          )}
-        </div>
+        answered ? (
+          <dl className="grid animate-pop grid-cols-[auto_auto] items-baseline gap-x-2.5 gap-y-0.5 [text-shadow:0_1px_3px_rgb(0_0_0/0.5)] sm:gap-x-3 lg:gap-y-2">
+            {scenario.pots.pots.map((p) => (
+              <div key={p.index} className="contents">
+                <dt className="text-right text-xs font-bold text-ivory/90 lg:text-base">{shortName(`pot${p.index}`)}</dt>
+                <dd className="tabular text-right text-lg font-extrabold leading-tight font-stretch-semi-expanded sm:text-xl lg:text-4xl">{formatChips(p.amount)}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : pr.anteTotal > 0 ? (
+          <BetBadge amount={pr.anteTotal} label="ANTE" />
+        ) : null
       }
       seats={scenario.players.map((p) => {
         const row = pr.breakdown.find((b) => b.playerId === p.id)!;
-        const status = row.folded ? "FOLD" : row.allIn ? "ALL-IN" : "CALL";
+        const bet = pr.betContributions[p.id];
         return (
-          <div key={p.id} className={cn("flex flex-col items-center gap-0.5 rounded-lg border border-line bg-ink/90 px-2 py-1 sm:px-3", row.folded && "opacity-60")}>
-            <div className={cn("whitespace-nowrap font-bold tracking-wide", many ? "text-[11px]" : "text-xs sm:text-sm")}>
-              {p.name} <span className="font-normal text-muted">{p.position}</span>
-            </div>
-            <div className={cn("text-[10px] font-black tracking-[0.2em]", status === "ALL-IN" ? "text-bad" : status === "FOLD" ? "text-muted" : "text-text/80")}>{status}</div>
-          </div>
+          <Seat
+            key={p.id}
+            label={short(p.id)}
+            // Phones: up to nine seats in little room, so the bet hangs on the plate and the position is left out.
+            sub={phone ? undefined : p.position}
+            amount={phone && bet > 0 ? formatChips(bet) : undefined}
+            state={row.folded ? "folded" : "in"}
+            allIn={row.allIn}
+            button={!phone && p.position.startsWith("BTN")}
+          />
         );
       })}
-      bets={scenario.players.map((p) => (pr.betContributions[p.id] > 0 ? <BetBadge amount={pr.betContributions[p.id]} size={scenario.players.length >= 7 ? "sm" : "md"} /> : null))}
+      bets={
+        phone
+          ? undefined
+          : scenario.players.map((p) => {
+              const bet = pr.betContributions[p.id];
+              const folded = pr.breakdown.find((b) => b.playerId === p.id)!.folded;
+              return bet > 0 ? (
+                <div key={p.id} className={cn(folded && "opacity-60")}>
+                  <BetBadge amount={bet} size={n >= 7 ? "md" : "lg"} />
+                </div>
+              ) : null;
+            })
+      }
     />
   );
 
-  const panel = (
+  const panel = answered ? (
     <>
-      <Panel className="p-3 sm:p-4">
-        <Question sub={t.sidepotSub(scenario.level, pr.anteTotal > 0)}>{q && !answered ? t.howMuch(q.label) : "SIDE POT"}</Question>
-        {!answered && (
-          <>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {scenario.questions.map((qq, i) => (
-                <span key={qq.key} className={cn("rounded-md border px-2 py-0.5 text-xs font-semibold tabular", i === step ? "border-brass text-brass" : i < step ? "border-line text-text" : "border-line text-muted")}>
-                  {qq.label}
-                  {i < step && `: ${formatChips(amounts[qq.key])}`}
-                </span>
-              ))}
+      {verdict}
+      <div className="flex animate-rise flex-col">
+        {scenario.questions.map((qq) => {
+          const pot = scenario.pots.pots.find((p) => `pot${p.index}` === qq.key);
+          const ok = !!answered.grade.parts?.[qq.key];
+          return (
+            <div key={qq.key} className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 border-t border-hair py-2.5 first:border-t-0 first:pt-0">
+              <Mark ok={ok} />
+              <div className="min-w-0">
+                <div className="font-extrabold">{pot ? shortName(qq.key) : t.returnTo(short(qq.key.replace("return-", "")))}</div>
+                {pot && (
+                  <div className="text-[13px] text-soft">
+                    {t.eligible(pot.eligible.map(short).join(" · "))}
+                    {pot.deadMoney > 0 && ` · ${t.anteIncluded(formatChips(pot.deadMoney))}`}
+                  </div>
+                )}
+              </div>
+              <div className="tabular text-right leading-tight">
+                <div className="text-xl font-extrabold font-stretch-semi-expanded">{formatChips(qq.answer)}</div>
+                {!ok && <div className="text-[13px] font-bold text-bad line-through decoration-2">{formatChips(amounts[qq.key] ?? 0)}</div>}
+              </div>
             </div>
-            <div className="mt-2">
-              <NumberInput label={q.label} value={value} onChange={setValue} onSubmit={submit} />
-            </div>
-          </>
-        )}
-        {answered && (
-          <button type="button" className="mt-2 text-xs text-muted underline-offset-2 hover:underline" onClick={() => setShowLog((v) => !v)}>
-            {showLog ? t.logHide : t.logShow}
-          </button>
-        )}
-        {answered && showLog && (
-          <div className="mt-1 max-h-48 overflow-auto">
-            <ActionLog actions={scenario.actions} nameOf={nameOf} dense />
-          </div>
-        )}
-      </Panel>
-      {answered && (
-        <>
-          {verdict}
-          <Panel className="animate-rise flex flex-col gap-2 p-3 sm:p-4">
-            {scenario.pots.pots.map((p) => {
-              const key = `pot${p.index}`;
-              const ok = answered.grade.parts?.[key];
-              return (
-                <div key={key} className={cn("rounded-lg border p-2", ok ? "border-line" : "border-bad/50")}>
-                  <div className="flex items-baseline justify-between">
-                    <Label>{p.name}</Label>
-                    <span className={cn("flex items-center gap-1 text-xs tabular", ok ? "text-good" : "text-bad")}>
-                      {ok ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
-                      {formatChips(amounts[key] ?? 0)}
-                    </span>
-                  </div>
-                  <div className="text-2xl font-black tabular text-brass">{formatChips(p.amount)}</div>
-                  <div className="text-xs text-muted">
-                    Eligible <span className="font-semibold text-text">{p.eligible.map(short).join(" / ")}</span>
-                    {p.deadMoney > 0 && <span> · {t.anteIncluded(formatChips(p.deadMoney))}</span>}
-                  </div>
-                </div>
-              );
-            })}
-            {scenario.pots.returned.map((rt) => {
-              const key = `return-${rt.playerId}`;
-              const ok = answered.grade.parts?.[key];
-              return (
-                <div key={key} className={cn("rounded-lg border border-dashed p-2", ok ? "border-line" : "border-bad/50")}>
-                  <div className="flex items-baseline justify-between">
-                    <Label>{t.returnTo(nameOf(rt.playerId))}</Label>
-                    <span className={cn("text-xs tabular", ok ? "text-good" : "text-bad")}>{formatChips(amounts[key] ?? 0)}</span>
-                  </div>
-                  <div className="text-xl font-black tabular">{formatChips(rt.amount)}</div>
-                </div>
-              );
-            })}
-          </Panel>
-        </>
-      )}
+          );
+        })}
+      </div>
+      <ActionLogToggle actions={scenario.actions} nameOf={short} />
+    </>
+  ) : (
+    <>
+      <Question sub={pr.anteTotal > 0 ? t.sidepotAnteNote : t.sidepotNote}>{t.howMuch(shortName(q.key))}</Question>
+      <Steps current={step} steps={scenario.questions.map((qq) => ({ key: qq.key, label: shortName(qq.key), value: amounts[qq.key] === undefined ? undefined : formatChips(amounts[qq.key]) }))} />
+      <NumberInput label={shortName(q.key)} value={value} onChange={setValue} onSubmit={submit} />
     </>
   );
   return <ModeLayout table={table} panel={panel} />;

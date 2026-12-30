@@ -1,4 +1,6 @@
 "use client";
+import { BrandMark } from "@/components/Brand";
+import { LevelChip } from "@/features/training/SetupScreen";
 import { EXPERIENCE_OPTIONS } from "@/stats/types";
 import { statsStore } from "@/lib/statsStore";
 import { LanguageToggle, useI18n } from "@/i18n";
@@ -7,24 +9,22 @@ import { LanguageToggle, useI18n } from "@/i18n";
 export function Onboarding() {
   const { t } = useI18n();
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="animate-rise w-full max-w-md rounded-2xl border border-line bg-panel p-6">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 sm:items-center sm:p-4">
+      <div role="dialog" aria-modal="true" aria-labelledby="onb-title" className="w-full max-w-lg animate-rise rounded-t-[28px] bg-well px-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] pt-6 shadow-[0_-20px_60px_rgb(0_0_0/0.6)] sm:rounded-[28px] sm:p-8">
         <div className="flex items-center justify-between">
-          <div className="text-[11px] font-bold tracking-[0.3em] text-brass">WELCOME</div>
+          <BrandMark className="h-12 w-12" />
           <LanguageToggle />
         </div>
-        <h2 className="mt-2 text-2xl font-black">{t.onbTitle}</h2>
-        <p className="mt-1 text-sm text-muted">{t.onbBody}</p>
+        <h2 id="onb-title" className="mt-5 text-[1.625rem] font-black leading-tight sm:text-3xl">
+          {t.onbTitle}
+        </h2>
+        <p className="mt-1.5 text-[15px] leading-relaxed text-soft">{t.onbBody}</p>
         <div className="mt-5 grid gap-2">
           {EXPERIENCE_OPTIONS.map((o) => (
-            <button
-              key={o.value}
-              type="button"
-              onClick={() => statsStore.setExperience(o.value)}
-              className="flex h-14 items-center justify-between rounded-xl border border-line bg-panel-2 px-4 text-left font-bold hover:border-brass"
-            >
-              <span className="text-lg">{t.experience[o.value]}</span>
-              <span className="text-xs font-semibold tracking-widest text-muted">START LV {o.level}</span>
+            <button key={o.value} type="button" onClick={() => statsStore.setExperience(o.value)} className="key group flex h-[68px] items-center gap-4 rounded-2xl px-4 text-left">
+              <LevelChip level={o.level} className="h-11 w-11 transition-transform group-hover:scale-110" />
+              <span className="flex-1 text-lg font-extrabold">{t.experience[o.value]}</span>
+              <span className="text-[13px] font-semibold text-soft">LV {o.level}</span>
             </button>
           ))}
         </div>

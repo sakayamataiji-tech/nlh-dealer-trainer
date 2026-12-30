@@ -31,7 +31,7 @@ export function privacyPolicy(lang: Lang): LegalDoc {
           body: [
             "トレーニングの成績（回答結果・回答時間・難易度・設定・言語など）は、利用者のブラウザのローカルストレージにのみ保存され、運営者のサーバー等に送信されることはありません。",
             "オフラインでも利用できるよう、本サービスのプログラムや画像をブラウザのキャッシュ（Service Worker）に保存します。",
-            "これらのデータは、ブラウザのサイトデータ削除や、本サービスの STATS 画面の「RESET DATA」で削除できます。",
+            "これらのデータは、ブラウザのサイトデータ削除や、本サービスの成績画面の「成績をリセット」で削除できます。",
           ],
         },
         { heading: "3. Cookie・アクセス解析", body: ["本サービスは Cookie を使用せず、アクセス解析ツールや広告も利用していません。導入する場合は本ポリシーを改定してお知らせします。"] },
@@ -54,7 +54,7 @@ export function privacyPolicy(lang: Lang): LegalDoc {
         body: [
           "Your training results (answers, answer times, difficulty, settings, language, etc.) are stored only in your browser's local storage and are never sent to the Operator.",
           "To work offline, the Service stores its program files and images in your browser cache (Service Worker).",
-          "You can delete this data by clearing the site data in your browser or with RESET DATA on the STATS screen.",
+          "You can delete this data by clearing the site data in your browser or with “Reset results” on the Stats screen.",
         ],
       },
       { heading: "3. Cookies and analytics", body: ["The Service uses no cookies, analytics tools or advertising. If this changes, this policy will be updated first."] },

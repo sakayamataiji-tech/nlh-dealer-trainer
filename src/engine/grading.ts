@@ -53,11 +53,15 @@ export function gradeAnswer(scenario: Scenario, answer: UserAnswer): GradeResult
 
 export type SpeedRating = "fast" | "normal" | "slow";
 
+/** Limits as a share of the target time. The light around the table (globals.css) uses the same two. */
+export const FAST_FACTOR = 0.6;
+export const SLOW_FACTOR = 1.5;
+
 /** FAST ≤ 60% of the target time, SLOW > 150%. */
 export function rateSpeed(timeMs: number, targetSeconds: number): SpeedRating {
   const s = timeMs / 1000;
-  if (s <= targetSeconds * 0.6) return "fast";
-  if (s > targetSeconds * 1.5) return "slow";
+  if (s <= targetSeconds * FAST_FACTOR) return "fast";
+  if (s > targetSeconds * SLOW_FACTOR) return "slow";
   return "normal";
 }
 

@@ -1,14 +1,15 @@
 import type { HTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
+/** Recessed surface for grouped content. */
 export function Panel({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("rounded-xl border border-line bg-panel", className)} {...props} />;
+  return <div className={cn("well rounded-2xl", className)} {...props} />;
 }
 
 export function Label({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("text-[11px] font-semibold uppercase tracking-[0.18em] text-muted", className)} {...props} />;
+  return <div className={cn("text-[13px] font-bold text-soft", className)} {...props} />;
 }
 
 export function Kbd({ className, ...props }: HTMLAttributes<HTMLElement>) {
-  return <kbd className={cn("hidden rounded border border-line bg-ink px-1.5 py-0.5 font-mono text-[10px] text-muted md:inline-block", className)} {...props} />;
+  return <kbd className={cn("hidden rounded-md bg-black/30 px-1.5 py-0.5 font-sans text-xs font-semibold text-soft md:inline-block", className)} {...props} />;
 }

@@ -1,52 +1,88 @@
-import { type Card, isRed, rankLabel, rankValue, SUIT_SYMBOL, suitOf } from "@/engine/cards";
+import type { CSSProperties } from "react";
+import { type Card, isRed, rankLabel, rankValue, SUIT_SYMBOL, type Suit, suitOf } from "@/engine/cards";
 import { cn } from "@/lib/utils";
+import { SUIT_PATH, type SuitName } from "./Suit";
 
 export type CardSize = "xs" | "sm" | "md" | "lg";
 
-const SIZE: Record<CardSize, { box: string; rank: string; corner: string; pip: string }> = {
-  xs: { box: "w-7 h-10 rounded-[4px]", rank: "text-[13px]", corner: "text-[10px]", pip: "text-[13px]" },
-  sm: { box: "w-9 h-[3.25rem] sm:w-10 sm:h-14 rounded-md", rank: "text-base sm:text-lg", corner: "text-xs", pip: "text-lg sm:text-xl" },
-  md: { box: "w-11 h-[3.9rem] sm:w-14 sm:h-20 rounded-md", rank: "text-xl sm:text-2xl", corner: "text-sm sm:text-base", pip: "text-2xl sm:text-3xl" },
-  lg: { box: "w-14 h-20 sm:w-[4.6rem] sm:h-[6.4rem] rounded-lg", rank: "text-2xl sm:text-[2rem]", corner: "text-base sm:text-lg", pip: "text-3xl sm:text-[2.6rem]" },
+/** Named sizes for lists and explanations; on the table the width is passed in px (`w`). */
+const WIDTH: Record<CardSize, string> = {
+  xs: "[--w:1.875rem]",
+  sm: "[--w:2.375rem] sm:[--w:2.625rem]",
+  md: "[--w:3rem] sm:[--w:3.75rem]",
+  lg: "[--w:3.625rem] sm:[--w:4.75rem]",
 };
 
-/** Real-deck style card: big rank + suit, red hearts/diamonds, black spades/clubs. */
-export function PlayingCard({ card, size = "md", dim = false, highlight = false, className }: { card: Card; size?: CardSize; dim?: boolean; highlight?: boolean; className?: string }) {
-  const s = SIZE[size];
-  const red = isRed(card);
+const SUIT_NAME: Record<Suit, SuitName> = { s: "spade", h: "heart", d: "diamond", c: "club" };
+
+const widthVar = (w?: number) => (w === undefined ? undefined : ({ "--w": `${w}px` } as CSSProperties));
+
+/** Jumbo-index card as used in card rooms: big rank and suit, two colours (never a four-colour deck). */
+export function PlayingCard({
+  card,
+  size = "md",
+  w,
+  dim = false,
+  highlight = false,
+  picked = false,
+  className,
+  style,
+}: {
+  card: Card;
+  size?: CardSize;
+  w?: number;
+  dim?: boolean;
+  /** Plays in the hand (after grading). */
+  highlight?: boolean;
+  /** Chosen by the user, not graded yet. */
+  picked?: boolean;
+  className?: string;
+  style?: CSSProperties;
+}) {
   const label = rankLabel(rankValue(card));
+  const s = suitOf(card);
+  const suit = SUIT_PATH[SUIT_NAME[s]];
   return (
     <div
-      className={cn(
-        "relative shrink-0 select-none border border-black/20 bg-card shadow-[0_2px_4px_rgba(0,0,0,0.45)] transition-[opacity,transform] duration-150",
-        s.box,
-        red ? "text-suit-red" : "text-suit-black",
-        dim && "opacity-35",
-        highlight && "-translate-y-1 ring-2 ring-brass ring-offset-1 ring-offset-transparent",
-        className,
-      )}
-      aria-label={`${label}${SUIT_SYMBOL[suitOf(card)]}`}
+      role="img"
+      aria-label={`${label}${SUIT_SYMBOL[s]}`}
+      style={{ ...widthVar(w), ...style }}
+      className={cn("card card-face", w === undefined && WIDTH[size], isRed(card) ? "text-pip-red" : "text-pip-black", dim && "card-dim", highlight && "card-lit", picked && "card-picked", className)}
     >
-      <div className={cn("absolute left-[8%] top-[3%] flex flex-col items-center leading-none font-bold", s.corner)} style={{ fontFamily: "var(--font-card)" }}>
-        <span className={cn(s.rank, label === "10" && "tracking-[-0.08em]")}>{label}</span>
-        <span className="-mt-[1px]">{SUIT_SYMBOL[suitOf(card)]}</span>
-      </div>
-      <div className={cn("absolute bottom-[6%] right-[10%] leading-none", s.pip)}>{SUIT_SYMBOL[suitOf(card)]}</div>
+      <span className={cn("card-rank", label === "10" && "card-ten")}>{label}</span>
+      <svg viewBox="0 0 100 100" className="card-index" fill="currentColor" aria-hidden="true">
+        <path d={suit} />
+      </svg>
+      <svg viewBox="0 0 100 100" className="card-pip" fill="currentColor" aria-hidden="true">
+        <path d={suit} />
+      </svg>
     </div>
   );
 }
 
-export function CardBack({ size = "md" }: { size?: CardSize }) {
-  return (
-    <div className={cn("shrink-0 border border-black/40 bg-[repeating-linear-gradient(45deg,#6b1d22_0_4px,#7d252b_4px_8px)] shadow", SIZE[size].box)} />
-  );
+export function CardBack({ size = "md", w, className, style }: { size?: CardSize; w?: number; className?: string; style?: CSSProperties }) {
+  return <div aria-hidden="true" style={{ ...widthVar(w), ...style }} className={cn("card card-back", w === undefined && WIDTH[size], className)} />;
 }
 
-export function CardRow({ cards, size = "md", highlight, dimOthers = false, className }: { cards: Card[]; size?: CardSize; highlight?: readonly Card[]; dimOthers?: boolean; className?: string }) {
+export function CardRow({
+  cards,
+  size = "md",
+  w,
+  highlight,
+  dimOthers = false,
+  className,
+}: {
+  cards: Card[];
+  size?: CardSize;
+  w?: number;
+  highlight?: readonly Card[];
+  dimOthers?: boolean;
+  className?: string;
+}) {
   return (
-    <div className={cn("flex gap-1 sm:gap-1.5", className)}>
+    <div className={cn("flex", w === undefined ? "gap-1" : "", className)} style={w === undefined ? undefined : { gap: Math.max(2, w * 0.07) }}>
       {cards.map((c) => (
-        <PlayingCard key={c} card={c} size={size} highlight={!!highlight && highlight.includes(c)} dim={dimOthers && !!highlight && !highlight.includes(c)} />
+        <PlayingCard key={c} card={c} size={size} w={w} highlight={!!highlight && highlight.includes(c)} dim={dimOthers && !!highlight && !highlight.includes(c)} />
       ))}
     </div>
   );

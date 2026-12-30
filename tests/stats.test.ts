@@ -79,7 +79,7 @@ describe("stats aggregate", () => {
       ...Array.from({ length: 10 }, () => rec({ mode: "hand", correct: true, skills: ["flush-detection"] })),
     ];
     const w = weaknesses(rs);
-    expect(w[0].label).toBe("SIDE POT");
+    expect(w[0].label).toBe("Side pot");
     expect(w.map((x) => x.key)).toContain("full-house-comparison");
     expect(w.map((x) => x.key)).not.toContain("flush-detection");
     expect(weakestSkill(rs)).toBe("Side Pot");

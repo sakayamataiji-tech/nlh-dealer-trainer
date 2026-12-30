@@ -1,17 +1,16 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, Flame, Play, Square } from "lucide-react";
-import { gradeAnswer, rateSpeed, scoreAnswer, type UserAnswer } from "@/engine/grading";
-import { LEVELS, type ActiveMode, type Level, type Scenario } from "@/engine/scenarioTypes";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, Flame } from "lucide-react";
+import { gradeAnswer, rateSpeed, scoreAnswer, SLOW_FACTOR, type UserAnswer } from "@/engine/grading";
+import type { Scenario } from "@/engine/scenarioTypes";
+import { Suit } from "@/components/Suit";
+import { LightContext, type LightState } from "@/components/table/TableLight";
+import { useCloth } from "@/lib/useCloth";
 import { longestStreak, weakestSkill } from "@/stats/aggregate";
-import { ANTE_OPTIONS, SESSION_LENGTHS, type AnswerRecord, type PlayerSettingMode, type SessionLength, type SessionSummary } from "@/stats/types";
-import { SIDEPOT_LEVELS, WINNER_PLAYERS, WINNER_SHOWDOWN } from "@/engine/scenarioGenerator";
+import type { AnswerRecord, SessionLength, SessionSummary } from "@/stats/types";
 import { statsStore, useStats } from "@/lib/statsStore";
-import { CHIP_UNITS, RAKE_ROUNDINGS, toRakeRule } from "@/engine/rake";
-import { Button } from "@/components/ui/button";
-import { Kbd, Label, Panel } from "@/components/ui/panel";
-import { cn, formatChips } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { HandMode } from "./HandMode";
 import { WinnerMode } from "./WinnerMode";
 import { PotMode } from "./PotMode";
@@ -20,8 +19,9 @@ import { RakeMode } from "./RakeMode";
 import { LiveTimer } from "./LiveTimer";
 import { Verdict } from "./Verdict";
 import { SessionResult } from "./SessionResult";
-import { MODE_META, type SessionModeKey } from "./modeMeta";
-import { useI18n, type Messages } from "@/i18n";
+import { SetupScreen } from "./SetupScreen";
+import { MODE_META, MODE_SUIT, suitOfMode, type SessionModeKey } from "./modeMeta";
+import { useI18n } from "@/i18n";
 import { pickScenario } from "./pickScenario";
 import type { AnsweredState } from "./types";
 
@@ -34,7 +34,6 @@ function uid() {
 export function TrainingSession({ modeKey }: { modeKey: SessionModeKey }) {
   const stats = useStats();
   const { t } = useI18n();
-  const meta = MODE_META[modeKey];
   const [phase, setPhase] = useState<Phase>("setup");
   const [scenario, setScenario] = useState<Scenario | null>(null);
   const [answered, setAnswered] = useState<AnsweredState | null>(null);
@@ -45,8 +44,9 @@ export function TrainingSession({ modeKey }: { modeKey: SessionModeKey }) {
   const nextRef = useRef<Scenario | null>(null);
 
   const length = stats?.settings.sessionLength ?? 10;
-  const fixedMode = modeKey !== "quick" && modeKey !== "weakness" ? modeKey : null;
-  const level: Level | null = fixedMode && stats ? stats.settings.levels[fixedMode] : null;
+  // Every training lies on its own cloth; a random mix changes cloth with the question.
+  const suit = phase === "play" && scenario ? MODE_SUIT[scenario.mode] : suitOfMode(modeKey);
+  useCloth(suit);
 
   const showScenario = useCallback((s: Scenario) => {
     // Phones: a new question must start with the table in view, not at the previous explanation.
@@ -155,129 +155,72 @@ export function TrainingSession({ modeKey }: { modeKey: SessionModeKey }) {
     };
   }, [phase, answered, next, start]);
 
-  if (!stats) return <div className="flex-1" />;
+  const light = useMemo<LightState | null>(
+    () =>
+      scenario && {
+        id: scenario.id,
+        lap: startedAt === null ? null : scenario.targetSeconds * SLOW_FACTOR,
+        verdict: answered ? (answered.grade.correct ? "good" : "bad") : null,
+      },
+    [scenario, startedAt, answered],
+  );
 
-  const correctCount = records.filter((r) => r.correct).length;
-  const sessionScore = records.reduce((a, r) => a + r.score, 0);
+  if (!stats) return <div data-cloth={suit ?? "room"} className="min-h-dvh bg-room" />;
 
+  if (phase === "setup") return <SetupScreen modeKey={modeKey} onStart={start} />;
+  if (phase === "result" && summary) return <SessionResult summary={summary} records={records} suit={suit} onRetry={start} />;
+  if (!scenario) return null;
+
+  const total = session.current.length;
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[1400px] flex-col gap-3 px-3 pb-4 pt-2 sm:px-4 lg:px-6">
-      <header className="flex h-12 items-center gap-2 border-b border-line">
-        <Link href="/" className="-ml-2 flex h-10 w-10 items-center justify-center rounded-lg text-muted hover:text-text" aria-label="Home">
-          <ChevronLeft className="h-5 w-5" />
-        </Link>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-black tracking-[0.18em]">{meta.title}</div>
-          <div className="truncate text-[11px] text-muted">{t.modeSub[modeKey]}</div>
-        </div>
-        {phase === "play" && (
-          <>
-            <div className="hidden text-right text-xs tabular sm:block">
-              <div className="text-muted">Q</div>
-              <div className="font-bold">
-                {records.length + (answered ? 0 : 1)}
-                {session.current.length !== "endless" && <span className="text-muted">/{session.current.length}</span>}
-              </div>
-            </div>
-            <div className="hidden text-right text-xs tabular sm:block">
-              <div className="text-muted">Score</div>
-              <div className="font-bold text-brass">{sessionScore.toLocaleString("en-US")}</div>
-            </div>
-            <div className="flex items-center gap-1 rounded-md bg-panel px-2 py-1 text-sm font-bold tabular">
-              <Flame className={cn("h-4 w-4", stats.streak.current > 0 ? "text-warn" : "text-muted")} />
+    <div data-cloth={suit ?? "room"} className="mx-auto flex min-h-dvh w-full max-w-[1480px] flex-col">
+      <header className="px-3 pb-2 pt-1.5 short:pb-1.5 short:pt-0.5 lg:px-6 lg:pb-4 lg:pt-3">
+        <div className="flex h-10 items-center gap-1 short:h-9 lg:h-14 lg:gap-2">
+          <Link href="/" className="-ml-1 flex h-10 w-9 shrink-0 items-center justify-center rounded-xl text-soft hover:text-ivory" aria-label="Home">
+            <ChevronLeft className="h-6 w-6" strokeWidth={2.6} />
+          </Link>
+          {suit && <Suit suit={suit} className={cn("h-[18px] w-[18px] shrink-0 lg:h-6 lg:w-6", total === "endless" && "max-[389px]:hidden")} />}
+          <h1 className="ml-1 min-w-0 truncate text-[15px] font-extrabold font-stretch-expanded max-[374px]:text-[13px] lg:text-xl">{MODE_META[scenario.mode === "pot" ? "rake" : scenario.mode].title}</h1>
+          <span className={cn("tabular ml-1.5 shrink-0 text-[13px] font-bold text-soft lg:text-base", total === "endless" && "max-sm:hidden")}>LV {scenario.level}</span>
+          <div className="ml-auto flex shrink-0 items-center gap-2.5 lg:gap-6">
+            {total === "endless" && (
+              <button type="button" className="key h-8 rounded-lg px-2.5 text-[13px] font-extrabold" onClick={() => finish(records)} aria-label="End session">
+                END
+              </button>
+            )}
+            <div className="tabular flex items-center gap-1 text-lg font-extrabold leading-none lg:text-2xl" aria-label={`${t.streak} ${stats.streak.current}`}>
+              <Flame className={cn("h-[18px] w-[18px] lg:h-6 lg:w-6", stats.streak.current > 0 ? "fill-warn text-warn" : "text-soft")} strokeWidth={2.4} />
               {stats.streak.current}
             </div>
-            <div className="rounded-md bg-panel px-2 py-1">
+            <div className="min-w-[4.25rem] lg:min-w-24">
               <LiveTimer startedAt={startedAt} stoppedMs={answered ? answered.timeMs : null} />
             </div>
-            {session.current.length === "endless" && (
-              <Button size="sm" variant="ghost" onClick={() => finish(records)} aria-label="End session">
-                <Square className="h-4 w-4" /> END
-              </Button>
-            )}
-          </>
-        )}
-      </header>
-
-      {phase === "setup" && (
-        <div className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-5 py-6">
-          <div className="text-center">
-            <div className="text-3xl font-black tracking-[0.14em]">{meta.title}</div>
-            <div className="mt-1 text-sm text-muted">{t.modeSub[modeKey]}</div>
-          </div>
-          {fixedMode && level && (
-            <Panel className="p-4">
-              <Label>Difficulty</Label>
-              <div className="mt-2 grid grid-cols-5 gap-1.5">
-                {LEVELS.map((l) => (
-                  <button
-                    key={l}
-                    type="button"
-                    onClick={() => statsStore.setLevel(fixedMode, l)}
-                    className={cn("h-12 rounded-lg border text-sm font-bold tabular", l === level ? "border-brass bg-brass/15 text-brass" : "border-line bg-panel-2 text-muted hover:text-text")}
-                  >
-                    LV {l}
-                  </button>
-                ))}
-              </div>
-              <div className="mt-2 text-xs text-muted">{levelHints(t)[fixedMode][level - 1]}</div>
-            </Panel>
-          )}
-          {!fixedMode && (
-            <Panel className="p-4 text-sm text-muted">
-              {modeKey === "weakness"
-                ? stats.records.length === 0
-                  ? t.weaknessNoData
-                  : t.weaknessInfo
-                : t.quickInfo}
-              <div className="mt-1 text-xs">
-                {t.levelsInfo(
-                  `HAND LV${stats.settings.levels.hand} / WINNER LV${stats.settings.levels.winner} / SIDE POT LV${stats.settings.levels.sidepot} / RAKE LV${stats.settings.levels.rake}`,
-                )}
-              </div>
-            </Panel>
-          )}
-          <SettingsPanel modeKey={modeKey} />
-          <Panel className="p-4">
-            <Label>Session</Label>
-            <div className="mt-2 grid grid-cols-4 gap-1.5">
-              {SESSION_LENGTHS.map((l) => (
-                <button
-                  key={String(l)}
-                  type="button"
-                  onClick={() => statsStore.setSessionLength(l)}
-                  className={cn("h-12 rounded-lg border text-sm font-bold", l === length ? "border-brass bg-brass/15 text-brass" : "border-line bg-panel-2 text-muted hover:text-text")}
-                >
-                  {l === "endless" ? "ENDLESS" : t.sessionLen(l)}
-                </button>
-              ))}
-            </div>
-          </Panel>
-          <Button variant="primary" size="lg" className="h-16 text-lg tracking-[0.3em]" onClick={start} autoFocus>
-            <Play className="h-5 w-5" /> START <Kbd className="border-ink/30 bg-transparent text-ink/70">Space</Kbd>
-          </Button>
-          <div className="hidden text-center text-xs text-muted md:block">
-            {t.keyHelp}
           </div>
         </div>
-      )}
+        <Progress results={records.map((r) => r.correct)} total={total === "endless" ? null : total} open={!answered} />
+      </header>
+      <LightContext.Provider value={light}>
+        {renderMode(scenario, answered, onAnswer, startTimer, answered ? <Verdict answered={answered} onNext={next} nextLabel={isLast ? "RESULT" : "NEXT"} /> : null)}
+      </LightContext.Provider>
+    </div>
+  );
+}
 
-      {phase === "play" && scenario && (
-        <>
-          {renderMode(
-            scenario,
-            answered,
-            onAnswer,
-            startTimer,
-            answered ? <Verdict answered={answered} onNext={next} nextLabel={isLast ? "RESULT" : "NEXT"} /> : null,
+/** One segment per question, coloured by the answer (endless sessions: the last 20). */
+function Progress({ results, total, open }: { results: boolean[]; total: number | null; open: boolean }) {
+  const shown = total === null ? results.slice(-19) : results;
+  const n = total ?? 20;
+  return (
+    <div className="mt-0.5 flex gap-[3px] lg:mt-1 lg:gap-1.5" role="img" aria-label={`${results.filter(Boolean).length} / ${results.length}`}>
+      {Array.from({ length: n }, (_, i) => (
+        <span
+          key={i}
+          className={cn(
+            "h-[5px] flex-1 rounded-full transition-colors duration-300",
+            i < shown.length ? (shown[i] ? "bg-good" : "bg-bad") : i === shown.length && open ? "bg-ivory" : "bg-ivory/18",
           )}
-          <div className="text-center text-xs text-muted tabular">
-            {correctCount} / {records.length} correct
-          </div>
-        </>
-      )}
-
-      {phase === "result" && summary && <SessionResult summary={summary} onRetry={start} />}
+        />
+      ))}
     </div>
   );
 }
@@ -296,236 +239,4 @@ function renderMode(s: Scenario, answered: AnsweredState | null, onAnswer: (a: U
     case "rake":
       return <RakeMode key={s.id} scenario={s} {...common} />;
   }
-}
-
-/** Per-level description shown under the difficulty picker (derived from the generator settings). */
-function levelHints(t: Messages): Record<ActiveMode, string[]> {
-  const range = ([a, b]: readonly [number, number]) => t.people(a, b);
-  const lv = [1, 2, 3, 4, 5] as const;
-  return {
-    hand: t.handHints,
-    winner: lv.map((l, i) => t.winnerHint(range(WINNER_PLAYERS[l]), range(WINNER_SHOWDOWN[l])) + t.winnerExtras[i]),
-    sidepot: lv.map((l, i) => `${range(SIDEPOT_LEVELS[l].players)}${t.sidepotExtras[i]}`),
-    rake: t.rakeHints,
-  };
-}
-
-const PLAYER_RANGE: Record<PlayerSettingMode, [number, number]> = { winner: [2, 9], pot: [2, 9], sidepot: [3, 9] };
-
-function Chip({ active, onClick, children, className }: { active: boolean; onClick: () => void; children: React.ReactNode; className?: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn("h-11 rounded-lg border text-sm font-bold tabular", active ? "border-brass bg-brass/15 text-brass" : "border-line bg-panel-2 text-muted hover:text-text", className)}
-    >
-      {children}
-    </button>
-  );
-}
-
-/** Player count / ante / board-card step, shown where they apply. */
-function SettingsPanel({ modeKey }: { modeKey: SessionModeKey }) {
-  const stats = useStats();
-  const { t } = useI18n();
-  if (!stats) return null;
-  const s = stats.settings;
-  const mixed = modeKey === "quick" || modeKey === "weakness";
-  const playerMode: PlayerSettingMode | null = modeKey === "winner" || modeKey === "sidepot" ? modeKey : null;
-  const showAnte = mixed || modeKey === "sidepot";
-  const showCards = mixed || modeKey === "winner" || modeKey === "hand";
-  const showCash = mixed || modeKey === "rake";
-  const cash = s.cash;
-  const unit = cash.unit;
-  if (!playerMode && !showAnte && !showCards && !showCash) return null;
-  return (
-    <Panel className="flex flex-col gap-4 p-4">
-      {playerMode && (
-        <div>
-          <Label>{t.playersLabel}</Label>
-          <div className="mt-2 grid grid-cols-5 gap-1.5 sm:grid-cols-9">
-            <Chip active={s.players[playerMode] === "auto"} onClick={() => statsStore.setPlayers(playerMode, "auto")} className="col-span-2 sm:col-span-1">
-              AUTO
-            </Chip>
-            {Array.from({ length: PLAYER_RANGE[playerMode][1] - PLAYER_RANGE[playerMode][0] + 1 }, (_, i) => PLAYER_RANGE[playerMode][0] + i).map((n) => (
-              <Chip key={n} active={s.players[playerMode] === n} onClick={() => statsStore.setPlayers(playerMode, n)}>
-                {n}
-              </Chip>
-            ))}
-          </div>
-          <div className="mt-1 text-xs text-muted">{t.autoNote}</div>
-        </div>
-      )}
-      {showAnte && (
-        <div>
-          <Label>
-            {t.anteLabel}
-            {mixed && " · SIDE POT"}
-          </Label>
-          <div className="mt-2 grid grid-cols-3 gap-1.5">
-            {ANTE_OPTIONS.map((o) => (
-              <Chip key={o} active={s.ante === o} onClick={() => statsStore.setAnte(o)}>
-                {t.anteOptions[o]}
-              </Chip>
-            ))}
-          </div>
-          <div className="mt-1 text-xs text-muted">{t.anteNote}</div>
-        </div>
-      )}
-      {showCash && (
-        <div>
-          <Label>
-            {t.cashLabel}
-            {mixed && " · RAKE"}
-          </Label>
-          <div className="mt-1 text-xs text-muted">{t.cashNote}</div>
-          <div className="mt-2 flex flex-col gap-3 rounded-lg border border-line p-3">
-            <BlindsField sb={cash.sb} bb={cash.bb} />
-            <div className="grid grid-cols-2 gap-2">
-              <NumberField label={t.rakePercent} value={cash.rake.percent} step={0.5} onCommit={(v) => statsStore.setCash({ rake: { ...cash.rake, percent: v } })} />
-              <NumberField
-                label={t.rakeCap}
-                value={cash.rake.capBB}
-                step={0.5}
-                hint={cash.rake.capBB > 0 ? `= ${formatChips(toRakeRule(cash.rake, cash.bb, unit).cap)}` : t.noCap}
-                onCommit={(v) => statsStore.setCash({ rake: { ...cash.rake, capBB: v } })}
-              />
-            </div>
-            <div>
-              <div className="mb-1 text-xs font-semibold text-muted">{t.roundingLabel}</div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {RAKE_ROUNDINGS.map((r) => (
-                  <Chip key={r} active={cash.rake.rounding === r} onClick={() => statsStore.setCash({ rake: { ...cash.rake, rounding: r } })}>
-                    {t.roundingOptions[r]}
-                  </Chip>
-                ))}
-              </div>
-            </div>
-            <div>
-              <div className="mb-1 text-xs font-semibold text-muted">{t.chipUnitLabel}</div>
-              <div className="grid grid-cols-4 gap-1.5">
-                {CHIP_UNITS.map((u) => (
-                  <Chip key={u} active={unit === u} onClick={() => statsStore.setCash({ unit: u })}>
-                    {u}
-                  </Chip>
-                ))}
-              </div>
-              <div className="mt-1 text-xs text-muted">{t.chipUnitNote(unit)}</div>
-            </div>
-            <ToggleRow label={t.noFlopNoDrop} on={cash.rake.noFlopNoDrop} onChange={(on) => statsStore.setCash({ rake: { ...cash.rake, noFlopNoDrop: on } })} />
-            <ToggleRow label={t.jackpotLabel} on={cash.rake.jackpot.enabled} onChange={(on) => statsStore.setCash({ rake: { ...cash.rake, jackpot: { ...cash.rake.jackpot, enabled: on } } })} />
-            {cash.rake.jackpot.enabled && (
-              <NumberField
-                label={t.jackpotAmount}
-                value={cash.rake.jackpot.amount}
-                step={unit}
-                onCommit={(v) => statsStore.setCash({ rake: { ...cash.rake, jackpot: { ...cash.rake.jackpot, amount: v } } })}
-              />
-            )}
-          </div>
-        </div>
-      )}
-      {showCards && (
-        <div>
-          <Label>
-            {t.boardCardsLabel}
-            {mixed && " · HAND / WINNER"}
-          </Label>
-          <div className="mt-2 grid grid-cols-2 gap-1.5">
-            <Chip active={s.selectBoardCards} onClick={() => statsStore.setSelectBoardCards(true)}>
-              {t.on}
-            </Chip>
-            <Chip active={!s.selectBoardCards} onClick={() => statsStore.setSelectBoardCards(false)}>
-              {t.off}
-            </Chip>
-          </div>
-          <div className="mt-1 text-xs text-muted">{t.boardCardsNote}</div>
-        </div>
-      )}
-    </Panel>
-  );
-}
-
-/** Small-game presets; anything bigger is typed in. */
-const BLIND_PRESETS = [
-  { sb: 1, bb: 3 },
-  { sb: 2, bb: 5 },
-  { sb: 5, bb: 10 },
-] as const;
-
-function BlindsField({ sb, bb }: { sb: number; bb: number }) {
-  const { t } = useI18n();
-  const isPreset = BLIND_PRESETS.some((p) => p.sb === sb && p.bb === bb);
-  const [custom, setCustom] = useState(!isPreset);
-  return (
-    <div>
-      <div className="mb-1 text-xs font-semibold text-muted">{t.blindsLabel}</div>
-      <div className="grid grid-cols-4 gap-1.5">
-        {BLIND_PRESETS.map((p) => (
-          <Chip
-            key={p.bb}
-            active={!custom && p.sb === sb && p.bb === bb}
-            onClick={() => {
-              setCustom(false);
-              statsStore.setCash({ sb: p.sb, bb: p.bb });
-            }}
-          >
-            {p.sb}-{p.bb}
-          </Chip>
-        ))}
-        <Chip active={custom} onClick={() => setCustom(true)}>
-          {t.blindsCustom}
-        </Chip>
-      </div>
-      {custom && (
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          <NumberField label="SB" value={sb} step={1} onCommit={(v) => statsStore.setCash({ sb: v })} />
-          <NumberField label="BB" value={bb} step={1} onCommit={(v) => statsStore.setCash({ bb: v })} />
-        </div>
-      )}
-      {sb > bb && <div className="mt-1 text-xs text-warn">{t.sbOverBb}</div>}
-    </div>
-  );
-}
-
-/** Number setting that commits on blur / Enter (values are normalised by the store). */
-function NumberField({ label, value, step, hint, onCommit }: { label: string; value: number; step: number; hint?: string; onCommit: (v: number) => void }) {
-  const [text, setText] = useState(String(value));
-  useEffect(() => setText(String(value)), [value]);
-  const commit = () => {
-    const v = Number(text);
-    if (Number.isFinite(v)) onCommit(v);
-    else setText(String(value));
-  };
-  return (
-    <label className="flex flex-col gap-1">
-      <span className="text-xs font-semibold text-muted">{label}</span>
-      <input
-        type="number"
-        inputMode="decimal"
-        min={0}
-        step={step}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-          e.stopPropagation();
-        }}
-        className="h-11 rounded-lg border border-line bg-ink px-3 text-right text-base font-semibold tabular outline-none focus:border-brass"
-      />
-      {hint && <span className="text-right text-[11px] text-muted tabular">{hint}</span>}
-    </label>
-  );
-}
-
-function ToggleRow({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <button type="button" onClick={() => onChange(!on)} className="flex items-center justify-between gap-3 text-left text-sm" aria-pressed={on}>
-      <span>{label}</span>
-      <span className={cn("relative h-6 w-11 shrink-0 rounded-full transition-colors", on ? "bg-brass" : "bg-line")}>
-        <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-ink transition-all", on ? "left-[1.375rem]" : "left-0.5")} />
-      </span>
-    </button>
-  );
 }

@@ -1,12 +1,14 @@
 "use client";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Undo2 } from "lucide-react";
+import { Fragment, useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { Check, Undo2, X } from "lucide-react";
 import type { Card } from "@/engine/cards";
-import { CardRow, PlayingCard, type CardSize } from "@/components/PlayingCard";
+import { CardRow, PlayingCard } from "@/components/PlayingCard";
+import { useTableSizes } from "@/components/PokerTable";
 import { Button } from "@/components/ui/button";
-import { Kbd, Panel } from "@/components/ui/panel";
-import { cn } from "@/lib/utils";
+import { Kbd } from "@/components/ui/panel";
 import { useI18n } from "@/i18n";
+import { cn } from "@/lib/utils";
+import { Question } from "./ModeLayout";
 
 /**
  * Shared "push up the board cards that play" step (HAND READING and WINNER).
@@ -48,99 +50,116 @@ export function useBoardCardStep(board: readonly Card[], active: boolean, onSubm
   return { raised, toggle, reset, canSubmit, submit, back };
 }
 
-/** The board; cards are tappable (and rise when selected) while `interactive`. */
+/**
+ * The board, dealt from the dealer's seat; cards are tappable (and rise when selected) while
+ * `interactive`. `faded` (after the answer) lights the raised cards and shades the others.
+ */
 export function BoardCards({
   board,
   raised,
   interactive,
   onToggle,
-  size = "lg",
+  faded = false,
 }: {
   board: readonly Card[];
   raised: readonly Card[];
   interactive: boolean;
-  onToggle: (c: Card) => void;
-  size?: CardSize;
+  onToggle?: (c: Card) => void;
+  faded?: boolean;
 }) {
+  const { board: w } = useTableSizes();
+  const lift = Math.round(w * 0.24);
   return (
-    <div className="flex gap-1 pt-3 sm:gap-1.5">
+    <div className="flex" style={{ gap: Math.max(3, w * 0.07), minHeight: w * 1.4 }}>
       {board.map((c, i) => {
         const up = raised.includes(c);
-        const card = <PlayingCard card={c} size={size} highlight={up} className={cn(up && "-translate-y-3")} />;
-        return interactive ? (
-          <button
-            key={c}
-            type="button"
-            onClick={() => onToggle(c)}
-            className="relative rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brass"
-            aria-pressed={up}
-            aria-label={`board card ${i + 1}`}
-          >
-            {card}
-            <span className="absolute -bottom-4 left-1/2 hidden -translate-x-1/2 font-mono text-[10px] text-text/60 md:block">{i + 1}</span>
-          </button>
-        ) : (
-          <div key={c}>{card}</div>
+        const card = <PlayingCard card={c} w={w} highlight={up && faded} picked={up && !faded} dim={faded && !up} />;
+        const style = { "--dx": `${(2 - i) * w}px`, "--dy": `${w * 1.6}px`, "--dr": `${(i - 2) * 7}deg`, animationDelay: `${(i < 3 ? i : 0) * 45}ms` } as CSSProperties;
+        const move = { transform: up ? `translateY(-${lift}px)` : undefined, transition: "transform 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2)" };
+        return (
+          <div key={c} className="animate-deal" style={style}>
+            {interactive ? (
+              <button
+                type="button"
+                onClick={() => onToggle?.(c)}
+                className="group relative block rounded-lg transition-transform hover:brightness-105 active:scale-95"
+                style={move}
+                aria-pressed={up}
+                aria-label={`board card ${i + 1}`}
+              >
+                {card}
+                <span className="absolute -bottom-6 left-1/2 hidden -translate-x-1/2 text-[13px] font-bold text-soft lg:block">{i + 1}</span>
+              </button>
+            ) : (
+              <div style={move}>{card}</div>
+            )}
+          </div>
         );
       })}
+      {/* Printed places for the cards to come, so the board never shifts when one is dealt. */}
+      {Array.from({ length: Math.max(0, 5 - board.length) }, (_, i) => (
+        <div key={`slot${i}`} aria-hidden="true" className="flex-none border border-ivory/20" style={{ width: w, aspectRatio: "5 / 7", borderRadius: w * 0.1 }} />
+      ))}
     </div>
   );
 }
 
-/** Collapsed first answer ("HAND: Straight  [変更]") shown during the card step. */
+/** First answer, kept on screen during the card step, with a way back. */
 export function PickedSummary({ label, value, onBack }: { label: string; value: ReactNode; onBack: () => void }) {
   const { t } = useI18n();
   return (
-    <Panel className="flex items-center justify-between gap-2 px-3 py-2 sm:px-4">
-      <div className="text-sm">
-        <span className="text-muted">{label}: </span>
-        <span className="font-bold text-brass">{value}</span>
+    <div className="flex items-center justify-between gap-2">
+      <div className="min-w-0">
+        <div className="text-[13px] font-bold text-soft">{label}</div>
+        <div className="truncate text-xl font-extrabold leading-tight font-stretch-semi-expanded">{value}</div>
       </div>
-      <Button variant="ghost" size="sm" onClick={onBack}>
-        <Undo2 className="h-4 w-4" /> {t.change} <Kbd>Esc</Kbd>
+      <Button size="sm" onClick={onBack}>
+        <Undo2 className="h-4 w-4" strokeWidth={2.6} /> {t.change} <Kbd>Esc</Kbd>
       </Button>
-    </Panel>
+    </div>
   );
 }
 
-/** Instruction + confirm button; scrolls itself into view on phones. */
+/** Instruction + confirm button. */
 export function CardStepPanel({ title, count, canSubmit, onSubmit }: { title: ReactNode; count: number; canSubmit: boolean; onSubmit: () => void }) {
   const { t } = useI18n();
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (el && el.getBoundingClientRect().bottom > window.innerHeight) el.scrollIntoView({ block: "end", behavior: "smooth" });
-  }, []);
   return (
-    <div ref={ref}>
-      <Panel className="animate-rise border-brass/50 p-3 sm:p-4">
-        <div className="text-lg font-bold tracking-wide sm:text-xl">{title}</div>
-        <div className="mt-0.5 text-xs text-muted">{t.cardsInstruction}</div>
-        <Button variant="primary" size="lg" className="mt-3 w-full" disabled={!canSubmit} onClick={onSubmit}>
-          {t.confirmCards(count)} <Kbd className="border-ink/30 bg-transparent text-ink/70">Enter</Kbd>
-        </Button>
-        <div className="mt-1 hidden text-[11px] text-muted md:block">{t.cardsKeys}</div>
-      </Panel>
+    <div className="flex animate-rise flex-col gap-3">
+      <Question sub={t.cardsInstruction}>{title}</Question>
+      <Button variant="primary" size="lg" className="w-full" disabled={!canSubmit} onClick={onSubmit}>
+        {t.confirmCards(count)} <Kbd className="bg-ink/8 text-ink/70">Enter</Kbd>
+      </Button>
+      <div className="hidden text-[13px] text-soft md:block">{t.cardsKeys}</div>
     </div>
   );
 }
 
-/** Result rows: which part was right, plus a correct example for the cards. */
+/** What was answered, part by part, plus a correct example for the cards. */
 export function PartsResult({ rows, example }: { rows: { ok: boolean; label: string; value: ReactNode }[]; example?: { label: string; cards: Card[] } }) {
   return (
-    <div className="mb-3 grid gap-1 text-sm">
+    <div className="grid grid-cols-[auto_auto_1fr] items-center gap-x-3 gap-y-2">
       {rows.map((r) => (
-        <div key={r.label} className="flex items-center gap-2">
-          <span className={cn("w-4 shrink-0 text-center font-black", r.ok ? "text-good" : "text-bad")}>{r.ok ? "✓" : "×"}</span>
-          <span className="w-28 shrink-0 text-xs font-bold tracking-widest text-muted">{r.label}</span>
-          <span className={cn("font-semibold", r.ok ? "text-good" : "text-bad")}>{r.value}</span>
-        </div>
+        <Fragment key={r.label}>
+          <Mark ok={r.ok} />
+          <span className="text-[13px] font-bold text-soft">{r.label}</span>
+          <span className="min-w-0 font-bold">{r.value}</span>
+        </Fragment>
       ))}
       {example && (
-        <div className="flex items-center gap-2 pl-6 text-xs text-muted">
-          {example.label} <CardRow cards={example.cards} size="xs" />
-        </div>
+        <>
+          <span className="col-span-2 text-right text-[13px] font-bold text-soft">{example.label}</span>
+          <CardRow cards={example.cards} size="xs" />
+        </>
       )}
     </div>
+  );
+}
+
+export function Mark({ ok, className }: { ok: boolean; className?: string }) {
+  const Icon = ok ? Check : X;
+  return (
+    <span className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-ink", ok ? "bg-good" : "bg-bad", className)}>
+      <Icon className="h-3.5 w-3.5" strokeWidth={4} aria-label={ok ? "OK" : "NG"} />
+    </span>
   );
 }

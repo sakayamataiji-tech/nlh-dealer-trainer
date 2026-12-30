@@ -1,5 +1,9 @@
+"use client";
+import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import type { TableAction, Street } from "@/engine/actions";
 import { STREETS } from "@/engine/actions";
+import { useI18n } from "@/i18n";
 import { cn, formatChips } from "@/lib/utils";
 
 export function actionText(a: TableAction): string {
@@ -27,15 +31,15 @@ export function actionText(a: TableAction): string {
 }
 
 const TYPE_STYLE: Record<TableAction["type"], string> = {
-  ante: "text-muted",
-  post_sb: "text-muted",
-  post_bb: "text-muted",
-  fold: "text-muted/70",
-  check: "text-text/80",
-  call: "text-text",
-  bet: "text-brass",
-  raise: "text-brass",
-  allin: "text-bad",
+  ante: "text-soft",
+  post_sb: "text-soft",
+  post_bb: "text-soft",
+  fold: "text-ivory/55",
+  check: "text-soft",
+  call: "",
+  bet: "font-extrabold",
+  raise: "font-extrabold",
+  allin: "justify-self-start rounded-[5px] bg-ivory px-1.5 font-extrabold text-ink",
 };
 
 interface Row {
@@ -65,26 +69,41 @@ function rowsFor(actions: TableAction[], nameOf: (id: string) => string): Row[] 
 }
 
 /** Street-grouped action list. Raise/bet/all-in amounts are "to" (street total). */
-export function ActionLog({ actions, nameOf, dense = false, columns = false }: { actions: TableAction[]; nameOf: (id: string) => string; dense?: boolean; columns?: boolean }) {
+export function ActionLog({ actions, nameOf }: { actions: TableAction[]; nameOf: (id: string) => string }) {
   const streets = STREETS.filter((s) => actions.some((a) => a.street === s));
   return (
-    <div className={cn(columns ? "grid gap-x-5 gap-y-3 sm:grid-cols-2 xl:grid-cols-4" : "flex flex-col", dense ? "gap-1.5" : "gap-2")}>
+    <div className="flex flex-col gap-3">
       {streets.map((s: Street) => (
         <div key={s}>
-          <div className="mb-0.5 text-[10px] font-bold tracking-[0.25em] text-brass-dim">{s.toUpperCase()}</div>
-          <ol className={cn("grid gap-x-3 font-mono tabular", dense ? "text-[13px]" : "text-sm", "grid-cols-[3.4rem_1fr]")}>
+          <div className="mb-1 text-[13px] font-bold text-soft">{s[0].toUpperCase() + s.slice(1)}</div>
+          <ol className="tabular grid grid-cols-[4rem_1fr] gap-x-3 gap-y-0.5 text-[15px]">
             {rowsFor(
               actions.filter((a) => a.street === s),
               nameOf,
             ).map((row, i) => (
               <li key={i} className="contents">
-                <span className="text-muted">{row.who}</span>
+                <span className="text-soft">{row.who}</span>
                 <span className={cn("font-semibold", TYPE_STYLE[row.type])}>{row.text}</span>
               </li>
             ))}
           </ol>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** The log with amounts gives the answer away, so it only opens after answering. */
+export function ActionLogToggle({ actions, nameOf }: { actions: TableAction[]; nameOf: (id: string) => string }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex h-10 items-center gap-1.5 text-[13px] font-bold text-soft hover:text-ivory">
+        {open ? t.logHide : t.logShow}
+        <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} strokeWidth={2.6} />
+      </button>
+      {open && <ActionLog actions={actions} nameOf={nameOf} />}
     </div>
   );
 }

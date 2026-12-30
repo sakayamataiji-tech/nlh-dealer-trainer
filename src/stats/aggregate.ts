@@ -138,7 +138,7 @@ export const WEAKNESS_MIN_ATTEMPTS = 3;
 export const WEAKNESS_THRESHOLD = 0.9;
 export const WEAKNESS_WINDOW = 300;
 
-const MODE_LABEL: Record<ActiveMode, string> = { hand: "HAND READING", winner: "WINNER", sidepot: "SIDE POT", rake: "RAKE" };
+const MODE_LABEL: Record<ActiveMode, string> = { hand: "Hand reading", winner: "Winner", sidepot: "Side pot", rake: "Rake" };
 
 /** Skills that can still be trained (not only in the retired POT mode). */
 function trainable(skill: SkillTag): boolean {

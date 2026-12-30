@@ -12,8 +12,8 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
   }, [error]);
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
-      <h1 className="text-xl font-bold">{t.errorTitle}</h1>
-      <p className="text-sm text-muted">{t.errorBody}</p>
+      <h1 className="text-2xl font-black">{t.errorTitle}</h1>
+      <p className="text-[15px] leading-relaxed text-soft">{t.errorBody}</p>
       <div className="flex gap-2">
         <Button variant="primary" onClick={() => (reset(), window.location.reload())}>
           {t.reload}

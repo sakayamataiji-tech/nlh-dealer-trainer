@@ -1,91 +1,78 @@
 "use client";
 import Link from "next/link";
-import { BarChart3, Crosshair, Layers, Shuffle, Spade, Trophy, Coins } from "lucide-react";
+import { ArrowRight, BarChart3 } from "lucide-react";
 import { useStats } from "@/lib/statsStore";
-import { summarize, todayRecords, weaknesses } from "@/stats/aggregate";
+import { byMode, summarize, todayRecords, weaknesses } from "@/stats/aggregate";
+import { BrandMark } from "@/components/Brand";
+import { HomeTable } from "@/components/home/HomeTable";
 import { Onboarding } from "@/components/home/Onboarding";
-import { Label } from "@/components/ui/panel";
-import { formatPercent, formatSeconds } from "@/lib/utils";
-import { LanguageToggle, useI18n } from "@/i18n";
 import { SiteFooter } from "@/components/SiteFooter";
-
-const MENU = [
-  { href: "/train/hand/", title: "HAND READING", icon: Spade, mode: "hand" as const },
-  { href: "/train/winner/", title: "WINNER", icon: Trophy, mode: "winner" as const },
-  { href: "/train/side-pot/", title: "SIDE POT", icon: Layers, mode: "sidepot" as const },
-  { href: "/train/rake/", title: "RAKE", icon: Coins, mode: "rake" as const },
-];
+import { SITE } from "@/config/site";
+import type { ActiveMode } from "@/engine/scenarioTypes";
+import { LanguageToggle, useI18n } from "@/i18n";
+import { formatPercent, formatSeconds } from "@/lib/utils";
 
 export default function Home() {
   const stats = useStats();
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const today = stats ? summarize(todayRecords(stats.records)) : null;
-  const weak = stats ? weaknesses(stats.records).slice(0, 3) : [];
+  const weak = stats ? weaknesses(stats.records).slice(0, 2) : [];
+  const modes = stats ? byMode(stats.records) : null;
+  const accuracy = modes ? (Object.fromEntries(Object.entries(modes).map(([m, s]) => [m, s.accuracy])) as Record<ActiveMode, number | null>) : null;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col gap-6 px-4 pb-8 pt-8 sm:px-6 lg:pt-10">
+    <main className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-4 pb-6 pt-3 sm:px-8 sm:pt-6 2xl:max-w-[88rem]">
       {stats && stats.profile.experience === null && <Onboarding />}
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-black tracking-[0.16em] sm:text-4xl">
-            NLH <span className="text-brass">DEALER</span> TRAINER
-          </h1>
-          <p className={lang === "ja" ? "mt-1 text-sm tracking-[0.3em] text-muted" : "mt-1 text-sm tracking-[0.12em] text-muted"}>{t.tagline}</p>
+      <header className="flex items-center gap-3">
+        <BrandMark className="h-9 w-9 shrink-0 sm:h-12 sm:w-12" />
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-[15px] font-extrabold leading-tight font-stretch-expanded max-[374px]:text-[13px] sm:text-2xl">{SITE.name}</h1>
+          <p className="truncate text-xs font-semibold text-soft sm:mt-0.5 sm:text-[15px]">{t.tagline}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <LanguageToggle />
-          <Link href="/stats/" className="flex h-11 items-center gap-2 rounded-lg border border-line px-3 text-xs font-bold tracking-widest text-muted hover:border-brass-dim hover:text-text" aria-label="Stats">
-            <BarChart3 className="h-4 w-4" /> <span className="hidden sm:inline">STATS</span>
-          </Link>
-        </div>
+        <LanguageToggle className="shrink-0" />
+        <Link href="/stats/" className="key hidden h-10 shrink-0 items-center gap-2 rounded-xl px-3.5 text-sm font-bold sm:flex">
+          <BarChart3 className="h-[18px] w-[18px]" strokeWidth={2.4} /> {t.stats}
+        </Link>
       </header>
 
-      <section>
-        <Label className="mb-2">Today</Label>
-        <div className="grid grid-cols-3 overflow-hidden rounded-xl border border-line bg-panel">
-          {[
-            ["Accuracy", formatPercent(today?.accuracy ?? null)],
-            ["Avg Speed", today?.avgTimeMs != null ? `${formatSeconds(today.avgTimeMs, 1)} sec` : "—"],
-            ["Streak", String(stats?.streak.current ?? 0)],
-          ].map(([k, v], i) => (
-            <div key={k} className={i > 0 ? "border-l border-line px-3 py-3 sm:px-5 sm:py-4" : "px-3 py-3 sm:px-5 sm:py-4"}>
-              <div className="text-[10px] font-bold tracking-[0.2em] text-muted sm:text-xs">{k}</div>
-              <div className="mt-0.5 text-2xl font-black tabular sm:text-4xl">{v}</div>
-            </div>
-          ))}
-        </div>
-        <div className="mt-1 text-right text-[11px] text-muted tabular">{today ? `${today.correct} / ${today.total} today` : ""}</div>
-      </section>
+      <div className="my-auto pt-4 sm:pt-[clamp(1rem,3svh,2rem)]">
+        <HomeTable levels={stats?.settings.levels ?? null} accuracy={accuracy} />
 
-      <section>
-        <Label className="mb-2">Training</Label>
-        <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
-          {MENU.map(({ href, title, icon: Icon, mode }) => (
-            <Link key={href} href={href} className="group relative flex min-h-32 flex-col justify-between overflow-hidden rounded-xl border border-line bg-panel p-4 transition-colors hover:border-brass-dim sm:min-h-40">
-              <div className="felt absolute -right-8 -top-10 h-28 w-28 rounded-full opacity-60 transition-opacity group-hover:opacity-90" />
-              <Icon className="relative h-6 w-6 text-brass" />
-              <div className="relative">
-                <div className="text-base font-black tracking-[0.12em] sm:text-lg">{title}</div>
-                <div className="text-xs text-muted">{t.modeSub[mode]}</div>
-                {stats && <div className="mt-1 text-[10px] font-bold tracking-widest text-brass-dim">LV {stats.settings.levels[mode]}</div>}
-              </div>
+        <section className="mt-6 grid gap-5 sm:mt-[clamp(1.5rem,4.5svh,3rem)] sm:grid-cols-[1fr_auto] sm:items-end">
+          <dl className="grid grid-cols-3 gap-3 sm:flex sm:gap-12">
+            <Figure label={t.accuracy} value={formatPercent(today?.accuracy ?? null)} note={today?.total ? `${t.today} ${t.todayCount(today.correct, today.total)}` : t.today} />
+            <Figure label={t.avgTime} value={today?.avgTimeMs != null ? formatSeconds(today.avgTimeMs, 1) : "—"} unit={today?.avgTimeMs != null ? t.sec : undefined} />
+            <Figure label={t.streak} value={String(stats?.streak.current ?? 0)} />
+          </dl>
+          <div className="flex gap-2.5">
+            <Link href="/train/weakness/" className="key group flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-2xl px-4 py-3 sm:min-w-80 sm:gap-4 sm:px-5">
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-extrabold">{t.weaknessCta}</span>
+                <span className="block text-[13px] leading-snug text-soft sm:truncate">{weak.length ? weak.map((w) => w.label).join(" / ") : t.modeSub.weakness}</span>
+              </span>
+              <ArrowRight className="h-5 w-5 shrink-0 transition-transform group-hover:translate-x-1" strokeWidth={2.5} />
             </Link>
-          ))}
-        </div>
-      </section>
-
-      <section className="grid gap-2 sm:grid-cols-[2fr_1fr] sm:gap-3">
-        <Link href="/train/quick/" className="flex h-16 items-center justify-center gap-3 rounded-xl bg-brass text-lg font-black tracking-[0.3em] text-ink hover:bg-[#d8b56a] sm:h-20">
-          <Shuffle className="h-5 w-5" /> QUICK TRAINING
-        </Link>
-        <Link href="/train/weakness/" className="flex h-16 flex-col items-center justify-center rounded-xl border border-brass-dim text-brass hover:bg-brass/10 sm:h-20">
-          <span className="flex items-center gap-2 text-sm font-black tracking-[0.2em]">
-            <Crosshair className="h-4 w-4" /> WEAKNESS
-          </span>
-          <span className="max-w-full truncate px-2 text-[11px] text-muted">{weak.length ? `Recommended: ${weak.map((w) => w.label).join(" / ")}` : t.weaknessSub}</span>
-        </Link>
-      </section>
+            {/* Phones: the header has no room for this button. */}
+            <Link href="/stats/" className="key flex w-20 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl text-[13px] font-bold sm:hidden">
+              <BarChart3 className="h-5 w-5" strokeWidth={2.4} /> {t.stats}
+            </Link>
+          </div>
+        </section>
+      </div>
       <SiteFooter />
     </main>
+  );
+}
+
+function Figure({ label, value, unit, note }: { label: string; value: string; unit?: string; note?: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[13px] font-semibold text-soft">{label}</dt>
+      <dd className="tabular mt-0.5 text-[1.75rem] font-extrabold leading-none font-stretch-semi-expanded sm:text-[2.5rem]">
+        {value}
+        {unit && <span className="ml-1 text-sm font-bold text-soft sm:text-lg">{unit}</span>}
+      </dd>
+      {note && <dd className="tabular mt-1.5 text-xs text-soft">{note}</dd>}
+    </div>
   );
 }

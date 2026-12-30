@@ -1,19 +1,18 @@
 import { forwardRef, type ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
-type Variant = "primary" | "secondary" | "ghost" | "outline";
+type Variant = "primary" | "secondary" | "ghost";
 type Size = "sm" | "md" | "lg";
 
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-brass text-ink hover:bg-[#d8b56a] active:bg-brass-dim font-semibold",
-  secondary: "bg-panel-2 text-text border border-line hover:border-brass-dim",
-  outline: "border border-brass-dim text-brass hover:bg-brass/10",
-  ghost: "text-muted hover:text-text hover:bg-white/5",
+  primary: "plaque font-extrabold font-stretch-semi-expanded",
+  secondary: "key font-bold",
+  ghost: "font-bold text-soft hover:bg-white/8 hover:text-ivory",
 };
 const SIZES: Record<Size, string> = {
-  sm: "h-9 px-3 text-sm",
-  md: "h-11 px-4 text-sm",
-  lg: "h-14 px-6 text-base",
+  sm: "h-10 rounded-xl px-3.5 text-sm",
+  md: "h-12 rounded-xl px-5 text-[15px]",
+  lg: "h-14 rounded-2xl px-6 text-lg",
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -22,17 +21,5 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({ className, variant = "secondary", size = "md", ...props }, ref) {
-  return (
-    <button
-      ref={ref}
-      className={cn(
-        "inline-flex select-none items-center justify-center gap-2 rounded-lg tracking-wide transition-colors disabled:pointer-events-none disabled:opacity-40",
-        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass",
-        VARIANTS[variant],
-        SIZES[size],
-        className,
-      )}
-      {...props}
-    />
-  );
+  return <button ref={ref} className={cn("inline-flex select-none items-center justify-center gap-2 disabled:pointer-events-none", VARIANTS[variant], SIZES[size], className)} {...props} />;
 });

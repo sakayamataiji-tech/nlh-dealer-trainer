@@ -6,15 +6,15 @@ import { useI18n } from "@/i18n";
 export function SiteFooter() {
   const { t } = useI18n();
   return (
-    <footer className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line pt-4 text-xs text-muted">
-      <nav className="flex flex-wrap gap-x-4 gap-y-1">
-        <Link href="/privacy/" className="hover:text-text">
+    <footer className="mt-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pt-10 text-[13px] text-soft">
+      <nav className="flex flex-wrap gap-x-5 gap-y-1">
+        <Link href="/privacy/" className="hover:text-ivory hover:underline">
           {t.privacy}
         </Link>
-        <Link href="/terms/" className="hover:text-text">
+        <Link href="/terms/" className="hover:text-ivory hover:underline">
           {t.terms}
         </Link>
-        <Link href="/stats/" className="hover:text-text">
+        <Link href="/stats/" className="hover:text-ivory hover:underline">
           {t.backupLink}
         </Link>
       </nav>

@@ -31,13 +31,13 @@ export function HtmlLang() {
 export function LanguageToggle({ className }: { className?: string }) {
   const { lang } = useI18n();
   return (
-    <div className={cn("flex overflow-hidden rounded-lg border border-line", className)} role="group" aria-label="Language">
+    <div className={cn("well flex rounded-xl p-0.5", className)} role="group" aria-label="Language">
       {LANGS.map((l) => (
         <button
           key={l.value}
           type="button"
           onClick={() => statsStore.setLang(l.value)}
-          className={cn("h-9 px-3 text-xs font-bold", l.value === lang ? "bg-brass/15 text-brass" : "text-muted hover:text-text")}
+          className={cn("h-9 rounded-[10px] px-2.5 text-[13px] font-bold transition-colors", l.value === lang ? "bg-ivory text-ink" : "text-soft hover:text-ivory")}
           aria-pressed={l.value === lang}
         >
           {l.value === "ja" ? "日本語" : "EN"}

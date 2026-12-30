@@ -1,30 +1,41 @@
 import { cn, formatChips } from "@/lib/utils";
 
-/** Compact chip-stack marker with an amount, used for bets and pots. */
-export function ChipAmount({ amount, tone = "brass", className, label }: { amount: number; tone?: "brass" | "red" | "blue" | "muted"; className?: string; label?: string }) {
-  const color = { brass: "bg-brass border-[#f1d898]", red: "bg-[#a8232a] border-[#e3777c]", blue: "bg-[#1f4f8f] border-[#7aa6e0]", muted: "bg-[#4b544f] border-[#8d978f]" }[tone];
+/** A chip seen from above: edge spots and an inlay, tinted with `currentColor`. */
+export function Chip({ className }: { className?: string }) {
   return (
-    <div className={cn("inline-flex items-center gap-1.5 rounded-full bg-black/45 py-0.5 pl-0.5 pr-2.5 text-sm font-semibold tabular", className)}>
-      <span className={cn("h-4 w-4 rounded-full border-2 border-dashed", color)} />
-      {label && <span className="text-[10px] font-bold tracking-wider text-muted">{label}</span>}
+    <svg viewBox="0 0 40 40" className={cn("shrink-0", className)} aria-hidden="true">
+      <circle cx="20" cy="20" r="19.5" fill="currentColor" />
+      <circle cx="20" cy="20" r="16.3" fill="none" stroke="#fff" strokeWidth="6.4" strokeDasharray="8.53 8.53" strokeDashoffset="4.26" opacity="0.95" />
+      <circle cx="20" cy="20" r="19" fill="none" stroke="#000" strokeOpacity="0.35" />
+      <circle cx="20" cy="20" r="11" fill="#fff" fillOpacity="0.16" stroke="#000" strokeOpacity="0.22" />
+    </svg>
+  );
+}
+
+/** Amount lying on the cloth: a chip and the number, no box around it. */
+export function BetBadge({ amount, label, size = "md" }: { amount: number; label?: string; size?: "sm" | "md" | "lg" }) {
+  return (
+    <div
+      key={amount}
+      className={cn(
+        "tabular flex animate-pop items-center gap-1.5 whitespace-nowrap font-extrabold [text-shadow:0_1px_3px_rgb(0_0_0/0.65)]",
+        // Size and line height in one go: tailwind-merge drops a leading-* that comes before a text size.
+        { sm: "text-[15px]/none sm:text-lg/none lg:text-xl/none", md: "text-[17px]/none sm:text-xl/none lg:text-[1.375rem]/none", lg: "text-[17px]/none sm:text-xl/none lg:text-2xl/none" }[size],
+      )}
+    >
+      <Chip className={cn("text-[#15151b] drop-shadow-[0_2px_2px_rgb(0_0_0/0.5)]", size === "sm" ? "h-[15px] w-[15px] lg:h-[18px] lg:w-[18px]" : "h-[17px] w-[17px] lg:h-5 lg:w-5")} />
+      {label && <span className="text-[13px] font-bold text-ivory/90">{label}</span>}
       <span>{formatChips(amount)}</span>
     </div>
   );
 }
 
-/** Bet marker placed in front of a seat on the table. */
-export function BetBadge({ amount, label, tone = "brass", size = "md" }: { amount: number; label?: string; tone?: "brass" | "muted"; size?: "sm" | "md" }) {
+/** The pot in the middle of the table. */
+export function PotFigure({ amount, label = "POT", big = false }: { amount: number | string; label?: string; big?: boolean }) {
   return (
-    <div
-      key={amount}
-      className={cn(
-        "animate-pop inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-black/40 bg-ink/90 py-0.5 pl-0.5 pr-2 font-bold tabular shadow-[0_2px_6px_rgba(0,0,0,0.5)]",
-        size === "sm" ? "text-xs" : "text-sm sm:text-base",
-      )}
-    >
-      <span className={cn("shrink-0 rounded-full border-2 border-dashed", size === "sm" ? "h-3.5 w-3.5" : "h-4 w-4", tone === "brass" ? "border-[#f1d898] bg-brass" : "border-[#8d978f] bg-[#4b544f]")} />
-      {label && <span className="text-[10px] tracking-wider text-muted">{label}</span>}
-      <span>{formatChips(amount)}</span>
+    <div className="flex flex-col items-center leading-none [text-shadow:0_1px_4px_rgb(0_0_0/0.45)]">
+      <span className={cn("font-bold text-ivory/90", big ? "text-sm lg:text-lg" : "text-[13px]")}>{label}</span>
+      <span className={cn("tabular mt-1 font-extrabold font-stretch-semi-expanded", big ? "text-6xl lg:text-8xl" : "text-2xl lg:text-3xl")}>{typeof amount === "number" ? formatChips(amount) : amount}</span>
     </div>
   );
 }

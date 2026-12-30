@@ -1,88 +1,282 @@
 @import "tailwindcss";
 
+/*
+ * Look: a card room at night, seen from the dealer's seat.
+ * - Every training has its own table cloth, taken from the four-colour deck:
+ *   ♠ graphite HAND READING · ♥ wine WINNER · ♦ royal SIDE POT · ♣ emerald RAKE.
+ * - Ivory is for things you touch (cards, buttons). The cloth is everything else.
+ * - Green / red / amber only ever mean right / wrong / slow.
+ */
+
+/* Small phones with the browser bars showing. */
+@custom-variant short (@media (max-height: 650px) and (max-width: 639.98px));
+
 @theme {
-  --color-ink: #0b0e0d;
-  --color-panel: #121715;
-  --color-panel-2: #171e1b;
-  --color-line: #253029;
-  --color-text: #e9e6dc;
-  --color-muted: #8d978f;
-  --color-felt: #0f4130;
-  --color-felt-deep: #0a2f22;
-  --color-felt-line: #2b6a50;
-  --color-rail: #20150e;
-  --color-brass: #c9a55b;
-  --color-brass-dim: #8a7240;
-  --color-card: #f8f5ec;
-  --color-suit-red: #c42a31;
-  --color-suit-black: #151515;
-  --color-good: #43c083;
-  --color-bad: #e2574c;
-  --color-warn: #e0b04a;
-  --font-sans: "Inter", "Hiragino Sans", "Noto Sans JP", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-card: "Georgia", "Times New Roman", serif;
+  --font-sans:
+    var(--font-archivo), "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+
+  --color-ivory: #f7f2e7;
+  --color-ink: #14141a;
+  --color-pip-red: #cc1f30;
+  --color-pip-black: #17181e;
+  --color-good: #41dd98;
+  --color-bad: #ff7466;
+  --color-warn: #ffcb5e;
+
+  --animate-deal: deal 260ms cubic-bezier(0.16, 0.84, 0.3, 1) backwards;
+  --animate-pop: pop 200ms cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
+  --animate-rise: rise 240ms cubic-bezier(0.16, 0.84, 0.3, 1) backwards;
 }
 
-html,
-body {
-  background: var(--color-ink);
-  color: var(--color-text);
-  font-family: var(--font-sans);
-  -webkit-tap-highlight-color: transparent;
-  overscroll-behavior: none;
+/* These follow the cloth of the current table (see [data-cloth]). */
+@theme inline {
+  --color-lit: var(--lit);
+  --color-cloth: var(--cloth);
+  --color-deep: var(--deep);
+  --color-room: var(--room);
+  --color-well: var(--well);
+  --color-raise: var(--raise);
+  --color-soft: rgb(247 242 231 / 0.76);
+  --color-hair: rgb(247 242 231 / 0.14);
 }
 
-body {
-  min-height: 100dvh;
-  /* Notch / home-indicator safe areas when launched from the home screen. */
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-}
+/* Registered so that a change of table (Quick training) cross-fades instead of jumping. */
+@property --lit { syntax: "<color>"; inherits: true; initial-value: #3a3a44; }
+@property --cloth { syntax: "<color>"; inherits: true; initial-value: #26262e; }
+@property --deep { syntax: "<color>"; inherits: true; initial-value: #15151a; }
+@property --room { syntax: "<color>"; inherits: true; initial-value: #0b0b0f; }
+@property --well { syntax: "<color>"; inherits: true; initial-value: #15151b; }
+@property --raise { syntax: "<color>"; inherits: true; initial-value: #292932; }
 
-/* No double-tap zoom delay on answer buttons and keypad. */
-button,
-a,
-input {
-  touch-action: manipulation;
-}
+@layer base {
+  :root,
+  [data-cloth="room"] { --lit: #3a3a44; --cloth: #26262e; --deep: #15151a; --room: #0b0b0f; --well: #15151b; --raise: #292932; }
+  [data-cloth="spade"] { --lit: #474e5e; --cloth: #2d323e; --deep: #171a21; --room: #0c0d12; --well: #161921; --raise: #2c313d; }
+  [data-cloth="heart"] { --lit: #b52c4a; --cloth: #8e1c37; --deep: #4a0b1c; --room: #1b050c; --well: #2b0914; --raise: #541427; }
+  [data-cloth="diamond"] { --lit: #2f60dc; --cloth: #224dc0; --deep: #0f276f; --room: #070d29; --well: #0d183f; --raise: #1d3589; }
+  [data-cloth="club"] { --lit: #157c58; --cloth: #0e6f4d; --deep: #063c2a; --room: #03170f; --well: #07251a; --raise: #0e4f39; }
 
-.tabular {
-  font-variant-numeric: tabular-nums;
-}
-
-.felt {
-  background:
-    radial-gradient(ellipse at 50% 45%, #15573f 0%, var(--color-felt) 45%, var(--color-felt-deep) 100%);
-}
-
-.rail {
-  box-shadow:
-    0 0 0 10px var(--color-rail),
-    0 0 0 11px #3a2718,
-    0 18px 40px rgba(0, 0, 0, 0.55);
-}
-
-@media (max-width: 640px) {
-  .rail {
-    box-shadow:
-      0 0 0 6px var(--color-rail),
-      0 0 0 7px #3a2718,
-      0 10px 24px rgba(0, 0, 0, 0.5);
+  html,
+  body {
+    background: var(--room);
+    color: var(--color-ivory);
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    transition: --lit 450ms, --cloth 450ms, --deep 450ms, --room 450ms, --well 450ms, --raise 450ms;
+  }
+  body {
+    min-height: 100dvh;
+    /* Notch / home-indicator safe areas when launched from the home screen. */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    font-weight: 450;
+    font-feature-settings: "palt";
+  }
+  /* No double-tap zoom delay on answer buttons and keypad. */
+  button,
+  a,
+  input {
+    touch-action: manipulation;
+  }
+  button:not(:disabled),
+  [role="button"] {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ivory);
+    outline-offset: 3px;
   }
 }
 
-@keyframes pop {
-  0% { transform: scale(0.6); opacity: 0; }
-  60% { transform: scale(1.08); opacity: 1; }
-  100% { transform: scale(1); }
-}
-.animate-pop {
-  animation: pop 180ms ease-out;
+/*
+ * Phones: the table takes whatever height the console below does not need, so a question and
+ * all of its answer keys fit one screen. Each mode sets --rest (everything but the table).
+ */
+@utility phone-table {
+  height: clamp(
+    var(--min, 220px),
+    calc(100svh - var(--rest, 380px) - env(safe-area-inset-top) - env(safe-area-inset-bottom)),
+    var(--max, 340px)
+  );
 }
 
-@keyframes rise {
-  from { transform: translateY(6px); opacity: 0; }
-  to { transform: none; opacity: 1; }
+@layer components {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Main actions: an ivory plaque lying on the cloth. */
+  .plaque {
+    color: var(--color-ink);
+    background: linear-gradient(#fffefb, #f0eadb);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.9),
+      inset 0 -3px 0 rgb(88 70 38 / 0.2),
+      0 1px 1px rgb(0 0 0 / 0.5),
+      0 12px 24px -8px rgb(0 0 0 / 0.6);
+    transition: transform 120ms, box-shadow 120ms, filter 120ms;
+  }
+  .plaque:hover { filter: brightness(1.04); transform: translateY(-1px); }
+  .plaque:active {
+    transform: translateY(2px);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.9),
+      inset 0 -1px 0 rgb(88 70 38 / 0.2),
+      0 1px 1px rgb(0 0 0 / 0.5),
+      0 4px 10px -4px rgb(0 0 0 / 0.6);
+  }
+  .plaque:disabled { opacity: 0.32; filter: grayscale(1); transform: none; }
+
+  /* Answer buttons, keypad, switches: keys set into the dealer's console. */
+  .key {
+    background: var(--raise);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.1),
+      inset 0 -2px 0 rgb(0 0 0 / 0.26);
+    transition: background-color 120ms, transform 80ms, color 120ms;
+  }
+  .key:hover:not(:disabled) { background: color-mix(in oklab, var(--raise), var(--color-ivory) 14%); }
+  .key:active:not(:disabled) { transform: translateY(1px); background: color-mix(in oklab, var(--raise), #000 18%); }
+  .key[aria-pressed="true"],
+  .key[data-on="true"] {
+    color: var(--color-ink);
+    background: linear-gradient(#fffefb, #f0eadb);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.9),
+      inset 0 -2px 0 rgb(88 70 38 / 0.18);
+  }
+
+  .well {
+    background: var(--well);
+    box-shadow: inset 0 0 0 1px rgb(247 242 231 / 0.06);
+  }
+
+  /* Playing cards. --w is the card width; everything else scales from it. */
+  .card {
+    position: relative;
+    flex: none;
+    width: var(--w);
+    aspect-ratio: 5 / 7;
+    border-radius: calc(var(--w) * 0.1);
+    user-select: none;
+    transition: transform 180ms cubic-bezier(0.2, 0.8, 0.3, 1), opacity 180ms, box-shadow 180ms;
+  }
+  .card-face {
+    background: linear-gradient(168deg, #ffffff 0%, #fbf8f1 45%, #eee8db 100%);
+    box-shadow:
+      inset 0 0 0 0.5px rgb(0 0 0 / 0.14),
+      0 1px 1px rgb(0 0 0 / 0.4),
+      0 calc(var(--w) * 0.09) calc(var(--w) * 0.16) rgb(0 0 0 / 0.34);
+  }
+  .card-rank {
+    position: absolute;
+    left: 9%;
+    top: 4%;
+    font-size: calc(var(--w) * 0.62);
+    font-weight: 760;
+    font-stretch: 78%;
+    line-height: 0.92;
+    letter-spacing: -0.02em;
+  }
+  .card-ten { left: 6%; letter-spacing: -0.09em; }
+  .card-index { position: absolute; left: 9.5%; top: 45%; width: 25%; height: auto; }
+  .card-pip { position: absolute; right: 7%; bottom: 5.5%; width: 56%; height: auto; }
+  /* A card that does not play: left in the shade. */
+  .card-dim { filter: brightness(0.46) saturate(0.7); }
+  /* Chosen by the user, not graded yet: outlined in ivory, a hair away from the card. */
+  .card-picked {
+    box-shadow:
+      0 0 0 2px var(--deep),
+      0 0 0 5px var(--color-ivory),
+      0 calc(var(--w) * 0.12) calc(var(--w) * 0.24) rgb(0 0 0 / 0.5);
+  }
+  /* A card that plays in the winning five. */
+  .card-lit {
+    box-shadow:
+      0 0 0 calc(var(--w) * 0.045 + 1px) var(--color-good),
+      0 calc(var(--w) * 0.1) calc(var(--w) * 0.22) rgb(0 0 0 / 0.45);
+  }
+  .card-back {
+    background:
+      radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.16) 0 calc(var(--w) * 0.055), transparent calc(var(--w) * 0.06)) 0 0 / calc(var(--w) * 0.155) calc(var(--w) * 0.155),
+      linear-gradient(160deg, #c03045, #7f1426);
+    box-shadow:
+      inset 0 0 0 calc(var(--w) * 0.07) #f8f3e9,
+      inset 0 0 0 calc(var(--w) * 0.07 + 0.5px) rgb(0 0 0 / 0.2),
+      0 1px 1px rgb(0 0 0 / 0.45),
+      0 calc(var(--w) * 0.07) calc(var(--w) * 0.12) rgb(0 0 0 / 0.34);
+  }
+  /* Red backs disappear on the wine cloth, so that table plays the blue deck. */
+  [data-cloth="heart"] .card-back {
+    background:
+      radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.18) 0 calc(var(--w) * 0.055), transparent calc(var(--w) * 0.06)) 0 0 / calc(var(--w) * 0.155) calc(var(--w) * 0.155),
+      linear-gradient(160deg, #3560c4, #16307a);
+  }
+
+  /* The dealer button. */
+  .puck {
+    color: var(--color-ink);
+    border-radius: 50%;
+    background: radial-gradient(circle at 38% 28%, #ffffff 0%, #fbf7ee 45%, #ded6c5 100%);
+    box-shadow:
+      inset 0 0 0 1.5px rgb(255 255 255 / 0.95),
+      inset 0 -4px 10px rgb(90 72 40 / 0.22),
+      0 2px 2px rgb(0 0 0 / 0.5),
+      0 18px 34px -8px rgb(0 0 0 / 0.75);
+  }
 }
-.animate-rise {
-  animation: rise 160ms ease-out;
+
+/* ---------- The light around the table (answer time, verdict, gauges) ---------- */
+
+.light-lap {
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  animation:
+    light-lap var(--lap) linear forwards,
+    light-heat var(--lap) step-end forwards;
+}
+.light-lap[data-paused="true"] { animation-play-state: paused; }
+@keyframes light-lap {
+  to { stroke-dashoffset: 0; }
+}
+/* 40% = FAST_FACTOR / SLOW_FACTOR in engine/grading.ts. */
+@keyframes light-heat {
+  0% { stroke: var(--color-good); }
+  40% { stroke: var(--color-ivory); }
+  100% { stroke: var(--color-warn); }
+}
+.light-full { animation: light-on 320ms ease-out backwards; }
+@keyframes light-on {
+  0% { opacity: 0; }
+  35% { opacity: 1; }
+  55% { opacity: 0.45; }
+  100% { opacity: 1; }
+}
+
+@keyframes deal {
+  from { transform: translate(var(--dx, 0), var(--dy, 90px)) rotate(var(--dr, -9deg)); opacity: 0; }
+}
+@keyframes pop {
+  from { transform: scale(0.7); opacity: 0; }
+}
+@keyframes rise {
+  from { transform: translateY(12px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
+  /* The lap is information, not decoration: keep it, in steps instead of a sweep. */
+  .light-lap {
+    animation-duration: var(--lap) !important;
+    animation-timing-function: steps(8, end), step-end !important;
+  }
 }

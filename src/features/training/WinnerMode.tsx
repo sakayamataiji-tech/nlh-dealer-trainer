@@ -5,10 +5,10 @@ import { boardCardsInBestFive } from "@/engine/boardSelection";
 import { describeHand, handName } from "@/engine/handEvaluator";
 import { buildPlaybackFrames } from "@/engine/playback";
 import type { WinnerScenario } from "@/engine/scenarioTypes";
-import { CardBack, CardRow } from "@/components/PlayingCard";
-import { PokerTable } from "@/components/PokerTable";
 import { BetBadge } from "@/components/Chips";
-import { Label, Panel } from "@/components/ui/panel";
+import { CardRow } from "@/components/PlayingCard";
+import { PokerTable, useTableSizes } from "@/components/PokerTable";
+import { FaceDown } from "@/components/table/Seat";
 import { cn, formatChips } from "@/lib/utils";
 import { useI18n } from "@/i18n";
 import { ChoiceList } from "./ChoiceList";
@@ -32,7 +32,6 @@ export function WinnerMode({ scenario, answered, onAnswer, verdict, startTimer }
   useEffect(() => {
     if (!done) return;
     startTimer();
-    if (window.matchMedia("(max-width: 639px)").matches) window.scrollTo({ top: 0, behavior: "smooth" });
   }, [done, startTimer]);
 
   const [picked, setPicked] = useState<string | null>(null);
@@ -67,28 +66,30 @@ export function WinnerMode({ scenario, answered, onAnswer, verdict, startTimer }
   const userKey = answered?.answer.mode === "winner" ? answered.answer.key : null;
   const userCards = answered?.answer.mode === "winner" ? answered.answer.boardCards ?? [] : [];
   const n = scenario.table.length;
-  const many = n >= 7;
   const inShowdown = (id: string) => scenario.players.some((p) => p.id === id);
 
   const table = (
     <PokerTable
       collecting={collecting}
-      // Phones at showdown: only the players still in the hand, so hands + board + choices fit one screen.
-      hideOnMobile={showdown ? scenario.table.map((t) => !inShowdown(t.id)) : undefined}
+      print="heart"
+      // The full table needs room while everyone is in; at showdown the answers do.
+      phoneFit={showdown ? "[--rest:330px] [--min:272px] [--max:360px] short:[--rest:286px] short:[--min:264px]" : "[--rest:212px] [--min:300px] [--max:392px]"}
+      // Phones at showdown: only the players still in the hand, so their cards can be turned up large.
+      gone={showdown ? scenario.table.map((p) => !inShowdown(p.id)) : undefined}
       center={
-        <>
-          <div className="flex items-center gap-2">
-            <Label className={cn("text-felt-line", inCardStep && "text-brass")}>{inCardStep ? "TAP TO RAISE" : showdown ? "SHOWDOWN" : STREET_LABEL[view.street]}</Label>
-            {view.pot > 0 && !showdown && <span className="rounded-full bg-ink/70 px-2 text-[11px] font-bold tabular text-text/80">POT {formatChips(view.pot)}</span>}
-          </div>
-          {showdown ? (
-            <BoardCards board={scenario.board} raised={answered ? trueBoardCards : step.raised} interactive={inCardStep} onToggle={step.toggle} size="md" />
-          ) : (
-            <div className="flex min-h-[3.9rem] gap-1 pt-3 sm:min-h-20 sm:gap-1.5">
-              <CardRow cards={scenario.board.slice(0, view.boardCount)} size="md" />
-            </div>
-          )}
-        </>
+        <div className={cn("flex flex-col items-center gap-1 leading-none transition-opacity duration-300 [text-shadow:0_1px_4px_rgb(0_0_0/0.45)]", showdown && "opacity-0")}>
+          <span className="text-base font-extrabold font-stretch-expanded lg:text-2xl">{STREET_LABEL[view.street]}</span>
+          <span className="tabular min-h-5 text-lg font-extrabold lg:min-h-8 lg:text-3xl">{view.pot > 0 && `POT ${formatChips(view.pot)}`}</span>
+        </div>
+      }
+      board={
+        <BoardCards
+          board={scenario.board.slice(0, view.boardCount)}
+          raised={answered ? trueBoardCards : step.raised}
+          interactive={inCardStep}
+          onToggle={step.toggle}
+          faded={!!answered}
+        />
       }
       seats={scenario.table.map((p) => {
         const entry = r.entries.find((e) => e.id === p.id);
@@ -101,110 +102,75 @@ export function WinnerMode({ scenario, answered, onAnswer, verdict, startTimer }
             label={p.position}
             view={view}
             done={done}
-            highlight={won || (inCardStep && picked === p.id)}
-            cards={
-              faceUp ? (
-                <CardRow cards={p.hole} size={many ? "xs" : "sm"} highlight={won ? entry!.hand.bestFive : undefined} />
-              ) : (
-                <div className="flex gap-0.5">
-                  <CardBack size="xs" />
-                  <CardBack size="xs" />
-                </div>
-              )
-            }
+            state={won ? "won" : inCardStep && picked === p.id ? "picked" : undefined}
+            cards={faceUp ? <HoleCards cards={p.hole} best={answered ? (won ? entry!.hand.bestFive : []) : undefined} /> : <FaceDown />}
           />
         );
       })}
-      bets={scenario.table.map((p) => (!showdown && view.fronts[p.id] > 0 ? <BetBadge amount={view.fronts[p.id]} size={many ? "sm" : "md"} /> : null))}
+      bets={scenario.table.map((p) => (!showdown && view.fronts[p.id] > 0 ? <BetBadge amount={view.fronts[p.id]} size={n >= 7 ? "sm" : "md"} /> : null))}
     />
   );
 
   const cardsTarget = userKey === "SPLIT" ? r.winners[0] : userKey;
   const cardsTargetHand = cardsTarget ? r.entries.find((e) => e.id === cardsTarget)?.hand : undefined;
+  const sorted = [...r.entries].sort((a, b) => a.rank - b.rank);
 
-  const panel = (
+  const panel = answered ? (
     <>
-      {!answered && !showdown && <ReplayControls done={done} skip={skip} replay={replay} />}
-      {!showdown ? (
-        <Panel className="p-3 sm:p-4">
-          <Question sub={t.winnerSubPlaying(scenario.level, n)}>{t.winnerQ}</Question>
-          <div className="mt-2 text-sm text-muted">{t.winnerPlayingNote}</div>
-        </Panel>
-      ) : inCardStep ? (
-        // Winner already chosen: collapse the list so the board and confirm stay on screen.
-        <PickedSummary label="WINNER" value={picked === "SPLIT" ? "SPLIT" : nameOf(picked!)} onBack={step.back} />
-      ) : (
-        <Panel className="p-3 sm:p-4">
-          <Question sub={t.winnerSub(scenario.level, n, scenario.players.length)}>{t.winnerQ}</Question>
-          <div className="mt-3">
-            <ChoiceList choices={choices} onPick={pick} answeredKey={userKey} correctKey={answered ? scenario.correctKey : null} />
+      {verdict}
+      <div className="flex animate-rise flex-col gap-4">
+        <div>
+          <div className="text-[1.625rem] font-black leading-none font-stretch-expanded">
+            {r.isSplit ? "SPLIT" : ""} {r.winners.map(nameOf).join(" / ")}
           </div>
-        </Panel>
-      )}
-      {showdown && !answered && !inCardStep && <ReplayControls done={done} skip={skip} replay={replay} />}
-      {inCardStep && (
-        <CardStepPanel
-          title={t.cardsTitleWinner(picked === "SPLIT" ? null : nameOf(picked!))}
-          count={step.raised.length}
-          canSubmit={step.canSubmit}
-          onSubmit={step.submit}
-        />
-      )}
-      {answered && (
-        <>
-          {verdict}
-          <Panel className="animate-rise p-3 sm:p-4">
-            {answered.grade.parts && (
-              <PartsResult
-                rows={[
-                  { ok: answered.grade.parts.winner, label: "WINNER", value: userKey === "SPLIT" ? "SPLIT" : nameOf(userKey ?? "") },
-                  ...(scenario.requireBoardCards ? [{ ok: !!answered.grade.parts.cards, label: "BOARD CARDS", value: <CardRow cards={userCards} size="xs" /> }] : []),
-                ]}
-                example={
-                  scenario.requireBoardCards && !answered.grade.parts.cards && cardsTarget && cardsTargetHand
-                    ? { label: t.exampleFor(nameOf(cardsTarget)), cards: boardCardsInBestFive(scenario.board, cardsTargetHand) }
-                    : undefined
-                }
-              />
-            )}
-            <Label>{r.isSplit ? "SPLIT POT" : "WINNER"}</Label>
-            <div className="text-2xl font-black tracking-[0.08em] text-brass">{r.winners.map(nameOf).join(" / ")}</div>
-            <div className="mt-1 text-lg font-bold">{handName(winHand)}</div>
-            <div className="text-sm text-text/85">
-              {describeHand(winHand)
-                .split(", ")
-                .map((l) => (
-                  <div key={l}>{l}</div>
-                ))}
-            </div>
-            <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
-              <div>
-                <Label>Best 5</Label>
-                <CardRow cards={winHand.bestFive} size="sm" className="mt-1" />
-              </div>
-              <div>
-                <Label>Board Cards Up</Label>
-                <CardRow cards={trueBoardCards} size="sm" className="mt-1" />
-              </div>
-            </div>
-            <div className="mt-3 border-t border-line pt-2">
-              <Label className="mb-1">Showdown</Label>
-              <ol className="flex flex-col gap-0.5 text-sm">
-                {[...r.entries]
-                  .sort((a, b) => a.rank - b.rank)
-                  .map((e) => (
-                    <li key={e.id} className={cn("grid grid-cols-[1.5rem_4.5rem_1fr] gap-1", e.rank === 1 ? "text-brass" : "text-text/75")}>
-                      <span className="tabular text-muted">{e.rank}.</span>
-                      <span className="font-semibold">{nameOf(e.id)}</span>
-                      <span className="text-[13px] leading-snug">{describeHand(e.hand)}</span>
-                    </li>
-                  ))}
-              </ol>
-            </div>
-          </Panel>
-        </>
-      )}
+          <div className="mt-1.5 text-[17px] font-bold">{handName(winHand)}</div>
+          <CardRow cards={winHand.bestFive} size="sm" className="mt-3" />
+        </div>
+        {answered.grade.parts && (
+          <PartsResult
+            rows={[
+              { ok: answered.grade.parts.winner, label: t.partWinner, value: userKey === "SPLIT" ? "SPLIT" : nameOf(userKey ?? "") },
+              ...(scenario.requireBoardCards ? [{ ok: !!answered.grade.parts.cards, label: t.partBoard, value: <CardRow cards={userCards} size="xs" /> }] : []),
+            ]}
+            example={
+              scenario.requireBoardCards && !answered.grade.parts.cards && cardsTarget && cardsTargetHand
+                ? { label: t.exampleFor(nameOf(cardsTarget)), cards: boardCardsInBestFive(scenario.board, cardsTargetHand) }
+                : undefined
+            }
+          />
+        )}
+        <ol className="flex flex-col">
+          {sorted.map((e) => (
+            <li key={e.id} className={cn("grid grid-cols-[1.25rem_4.25rem_1fr] items-baseline gap-2 border-t border-hair py-2 text-[15px]", e.rank !== 1 && "text-soft")}>
+              <span className="tabular text-[13px]">{e.rank}</span>
+              <span className="font-extrabold font-stretch-semi-expanded">{nameOf(e.id)}</span>
+              <span className="text-sm leading-snug">{describeHand(e.hand)}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </>
+  ) : !showdown ? (
+    <>
+      <Question sub={t.winnerPlayingNote}>{t.winnerPlaying}</Question>
+      <ReplayControls done={done} skip={skip} replay={replay} />
+    </>
+  ) : inCardStep ? (
+    <>
+      <PickedSummary label={t.partWinner} value={picked === "SPLIT" ? "SPLIT" : nameOf(picked!)} onBack={step.back} />
+      <CardStepPanel title={t.cardsTitleWinner(picked === "SPLIT" ? null : nameOf(picked!))} count={step.raised.length} canSubmit={step.canSubmit} onSubmit={step.submit} />
+    </>
+  ) : (
+    <>
+      <Question>{t.winnerQ}</Question>
+      <ChoiceList choices={choices} onPick={pick} answeredKey={null} correctKey={null} big columns={choices.length > 4 ? 3 : 2} />
+      <ReplayControls done={done} skip={skip} replay={replay} />
     </>
   );
   return <ModeLayout table={table} panel={panel} />;
+}
+
+/** Hole cards turned up at a seat. `best` = the winning five (an empty list puts a losing hand in the shade). */
+function HoleCards({ cards, best }: { cards: Card[]; best?: readonly Card[] }) {
+  return <CardRow cards={cards} w={useTableSizes().hole} highlight={best} dimOthers={!!best} className="animate-pop" />;
 }
